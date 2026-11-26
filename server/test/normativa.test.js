@@ -48,3 +48,15 @@ test('Atom también', () => {
   const atom = `<feed><entry><title>Uno</title><link href="https://x.org/1"/><updated>2026-11-01T00:00:00Z</updated><summary>Res</summary></entry></feed>`
   assert.deepEqual(interpretarFeed(atom), [{ titulo: 'Uno', enlace: 'https://x.org/1', fecha: '2026-11-01T00:00:00.000Z', resumen: 'Res' }])
 })
+
+test('saca el "<- Bajar" con que APROA cierra cada resumen', () => {
+  const xml = `<rss><channel><item><title>Circular DN 30/2026</title>
+    <link>https://www.aproa.org.ar/circular-dn-30-2026/</link>
+    <pubDate>Tue, 24 Nov 2026 15:19:03 +0000</pubDate>
+    <description><![CDATA[Tema : Circular DN 30/2026&#160;&#8211; (Fecha: 24/11/2026)Requisitos para el año modelo 2027.&#60;- Bajar]]></description>
+  </item></channel></rss>`
+  const [it] = interpretarFeed(xml)
+  // El &#160; es un espacio duro: queda como un espacio normal.
+  assert.equal(it.resumen, 'Tema : Circular DN 30/2026 – (Fecha: 24/11/2026)Requisitos para el año modelo 2027.')
+  assert.equal(it.enlace, 'https://www.aproa.org.ar/circular-dn-30-2026/')
+})

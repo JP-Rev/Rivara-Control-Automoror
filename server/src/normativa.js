@@ -1,12 +1,17 @@
-// Normativa: las disposiciones y circulares de APROA, por el feed RSS que se
-// armo en rss.app (https://www.aproa.org.ar/disposiciones-y-circulares/).
+// Normativa: las disposiciones y circulares de APROA, por el feed RSS que
+// publica su propio sitio (es un WordPress: /feed/ son las ultimas diez
+// publicaciones, que es justo lo que se ve en "Disposiciones y circulares").
 //
-// El feed lo baja el servidor y no el navegador: rss.app no siempre deja que
-// otra pagina lo lea directo (CORS), y asi se pide una vez para todos. Se
-// guarda en memoria NORMATIVA_MINUTOS (30 por defecto); si al renovarlo
-// falla, se sigue mostrando lo ultimo que se leyo, con el aviso.
+// Antes se usaba un feed armado en rss.app, que dejo de andar cuando vencio
+// la prueba gratis ("402 Trial expired"): el del sitio es oficial, gratis y
+// no caduca. Con NORMATIVA_FEED_URL se puede apuntar a otro.
+//
+// El feed lo baja el servidor y no el navegador: el sitio no deja que otra
+// pagina lo lea directo (CORS), y asi se pide una vez para todos. Se guarda
+// en memoria NORMATIVA_MINUTOS (30 por defecto); si al renovarlo falla, se
+// sigue mostrando lo ultimo que se leyo, con el aviso.
 
-const FEED_POR_DEFECTO = 'https://rss.app/feeds/jlunKmfQl7QhkylE.xml'
+const FEED_POR_DEFECTO = 'https://www.aproa.org.ar/feed/'
 const TIMEOUT_MS = 15_000
 
 let cache = null // { items, leidoEn, error }
@@ -28,9 +33,13 @@ function etiqueta(xml, nombre) {
   return cdata ? cdata[1] : decodificar(m[1])
 }
 
-// La descripcion viene en HTML (rss.app suele poner una imagen y el texto):
-// a la pantalla va solo el texto.
-const textoPlano = (html) => decodificar(String(html || '').replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim()
+// La descripcion viene en HTML: a la pantalla va solo el texto. APROA
+// termina cada una con el texto del enlace al PDF ("<- Bajar"), que sin el
+// enlace no dice nada: se saca.
+const textoPlano = (html) => decodificar(String(html || '').replace(/<[^>]*>/g, ' '))
+  .replace(/\s+/g, ' ')
+  .replace(/\s*[<←]-?\s*Bajar\s*$/i, '')
+  .trim()
 
 const enlaceSeguro = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim() : '')
 

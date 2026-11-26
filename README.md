@@ -203,7 +203,10 @@ trámite. No se baja ningún archivo.
 
 Sección **Normativa** del menú: las disposiciones y circulares de APROA
 (<https://www.aproa.org.ar/disposiciones-y-circulares/>), por el feed RSS
-armado en rss.app (`NORMATIVA_FEED_URL`). El feed lo lee el **servidor**
+que publica el propio sitio: <https://www.aproa.org.ar/feed/>
+(`NORMATIVA_FEED_URL`). Antes se usaba uno armado en rss.app, que dejó de
+andar cuando venció la prueba gratis («402 Trial expired»); el del sitio es
+oficial, gratis y no caduca. El feed lo lee el **servidor**
 (`server/src/normativa.js`) y lo guarda en memoria media hora; «Actualizar»
 lo lee en el momento. Si falla, se sigue mostrando lo último que se leyó.
 Cada disposición se abre en la web de APROA; se puede buscar por número o
