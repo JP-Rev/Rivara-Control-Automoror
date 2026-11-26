@@ -20,6 +20,7 @@ import { interpretarDni, partirDomicilio } from './dni.js'
 import { CONTACTO_DNRPA, datosDnrpa } from './dnrpa.js'
 import { armarZip } from './zip.js'
 import { obtenerNormativa } from './normativa.js'
+import { armarMensaje } from './mail-plantilla.js'
 import { datosCatCompletos, interpretarCat, limpiarDatosCat } from './cat.js'
 import { ErrorTitulo, descargarTitulo } from './titulo.js'
 import { enviarMail, estadoAvisos } from './avisos.js'
@@ -803,7 +804,17 @@ api.post('/avisos/prueba', requireAdmin, async (_req, res) => {
   const estado = estadoAvisos()
   if (!estado.habilitado) return res.status(400).json({ error: 'El aviso por mail está apagado: falta SMTP_HABILITADO=true y SMTP_FROM en el .env.' })
   try {
-    await enviarMail({ asunto: 'Prueba: avisos de Trámites del Registro Automotor', texto: 'Si llegó este mail, los avisos de transferencias funcionan.' })
+    await enviarMail(armarMensaje({
+      asunto: 'Prueba: avisos de Trámites del Registro Automotor',
+      titulo: 'Prueba de los avisos',
+      intro: 'Si llegó este mail, los avisos por mail de la app funcionan.',
+      datos: [
+        ['Turno de transferencia', `${estado.minutosAntes} minutos antes`],
+        ['Trámites sin movimiento', `a los ${estado.diasRecordatorio} días`],
+        ['Normativa de APROA', 'cuando se publica una nueva'],
+      ],
+      nota: 'Lo manda «Probar aviso por mail», en Usuarios.',
+    }))
     res.json({ ok: true, para: estado.para })
   } catch (e) {
     res.status(502).json({ error: `No se pudo mandar: ${e.message}` })

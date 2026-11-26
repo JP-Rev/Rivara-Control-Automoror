@@ -1,5 +1,6 @@
 import { db } from './db.js'
 import { configMail, enviarMail } from './avisos.js'
+import { armarMensaje } from './mail-plantilla.js'
 
 // Normativa: las disposiciones y circulares de APROA, por el feed RSS que
 // publica su propio sitio (es un WordPress: /feed/ son las ultimas diez
@@ -145,23 +146,17 @@ const fechaCorta = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/
 
 export function armarMailNuevas(items) {
   const una = items.length === 1
-  const lineas = [
-    una
-      ? 'APROA publicó una disposición nueva:'
-      : `APROA publicó ${items.length} disposiciones nuevas:`,
-    '',
-    ...items.flatMap((it) => [
-      `${it.titulo} (${fechaCorta(it.fecha)})`,
-      ...(it.resumen ? [it.resumen] : []),
-      ...(it.enlace ? [it.enlace] : []),
-      '',
-    ]),
-    'Están también en Normativa, en Trámites del Registro Automotor.',
-  ]
-  return {
+  return armarMensaje({
     asunto: una ? `Normativa nueva: ${items[0].titulo}` : `${items.length} normativas nuevas de APROA`,
-    texto: lineas.join('\n'),
-  }
+    titulo: una ? 'Normativa nueva de APROA' : `${items.length} normativas nuevas de APROA`,
+    intro: una ? 'APROA publicó una disposición nueva:' : `APROA publicó ${items.length} disposiciones nuevas:`,
+    items: items.map((it) => ({
+      titulo: `${it.titulo} (${fechaCorta(it.fecha)})`,
+      detalle: it.resumen,
+      enlace: it.enlace,
+    })),
+    nota: 'Están también en Normativa, en Trámites del Registro Automotor.',
+  })
 }
 
 const estadoFeed = () => db.prepare('SELECT * FROM normativa_estado WHERE id = 1').get() || { fallando_desde: null, avisado_en: null }
@@ -192,17 +187,14 @@ async function revisarNormativa() {
     if (puedeAvisar && avisoDeFalla({ ...estado, fallando_desde: desde }, ahora)) {
       const horas = Math.round((ahora - Date.parse(desde)) / HORA_MS)
       try {
-        await enviarMail({
+        await enviarMail(armarMensaje({
           asunto: 'No se puede leer la normativa de APROA',
-          texto: [
-            `Hace ${horas} h que la app no puede leer el feed de normativa.`,
-            '',
-            error,
-            `Feed: ${fuente}`,
-            '',
-            'En la app se sigue mostrando lo último que se leyó.',
-          ].join('\n'),
-        }, c)
+          titulo: 'No se puede leer la normativa',
+          aviso: true,
+          intro: `Hace ${horas} h que la app no puede leer el feed de normativa de APROA.`,
+          datos: [['Motivo', error], ['Feed', fuente]],
+          nota: 'En la app se sigue mostrando lo último que se leyó. Si sigue así, llega un recordatorio por día.',
+        }), c)
         guardarEstado(desde, ahora.toISOString())
         console.warn(`Aviso de feed de normativa caído enviado (${horas} h).`)
         return
@@ -217,10 +209,12 @@ async function revisarNormativa() {
   // Volvio a andar: si se habia avisado, se avisa que se recupero.
   if (estado.fallando_desde) {
     if (puedeAvisar && estado.avisado_en) {
-      await enviarMail({
+      await enviarMail(armarMensaje({
         asunto: 'La normativa de APROA se lee de nuevo',
-        texto: `El feed de normativa volvió a responder.\n\nFeed: ${fuente}`,
-      }, c).catch((e) => console.warn(`No se pudo avisar la recuperación: ${e.message}`))
+        titulo: 'La normativa se lee de nuevo',
+        intro: 'El feed de normativa de APROA volvió a responder.',
+        datos: [['Feed', fuente]],
+      }), c).catch((e) => console.warn(`No se pudo avisar la recuperación: ${e.message}`))
     }
     guardarEstado(null, null)
   }

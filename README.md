@@ -144,6 +144,19 @@ como figuran en el título, uso, año, titular, Nº de título y Nº de cédula.
 El Nº de título y el Nº de cédula son los que pide la DDJJ de extravío: si el
 vehículo los tiene, la DDJJ los precarga.
 
+## Los mails
+
+Todos los avisos salen con el aspecto del portal (la banda verde, la tarjeta
+blanca) y también en texto plano, para quien lee sin formato
+(`server/src/mail-plantilla.js`). Cada uno es una sola plantilla: no hay
+imágenes externas, los estilos van escritos en cada etiqueta y el degradé
+lleva un color sólido debajo, porque Outlook no lo dibuja.
+
+Los que son de un trámite traen el botón **Abrir el trámite #N**, que lleva
+derecho a ese trámite (`APP_URL` + `#tramite-N`); la app lee ese atajo al
+entrar y lo saca de la dirección al cerrar. Sin `APP_URL` el mail sale igual,
+sin botón.
+
 ## Fecha de la transferencia y aviso por mail
 
 Al imprimir el **Anexo 08 D** se pregunta **qué día y a qué hora** es la

@@ -1,6 +1,7 @@
 import nodemailer from 'nodemailer'
 import { db } from './db.js'
 import { ESTADOS, tipoDe } from './catalogo.js'
+import { armarMensaje, urlTramite } from './mail-plantilla.js'
 
 // Dos avisos por mail:
 //
@@ -107,21 +108,22 @@ export function armarRecordatorio(t, ahora = new Date()) {
   const dias = Math.floor((ahora - movimiento) / DIA_MS)
   const tipo = tipoDe(t.tipo)?.nombre || t.tipo
   const estado = t.gestor_id ? nombreEstado(t.estado) : `${nombreEstado(t.estado)}, sin tomar`
-  const url = (process.env.APP_URL || '').trim()
-  const si = (cond, texto) => (cond ? texto : null)
-  const lineas = [
-    `El trámite #${t.id} (${tipo} de ${t.dominio}) sigue abierto y hace ${enDias(dias)} que no se mueve.`,
-    '',
-    `Dominio: ${t.dominio}`,
-    `Trámite: ${tipo}`,
-    `Estado: ${estado}`,
-    si(t.nro_registro, `Nº de trámite del Registro: ${t.nro_registro}`),
-    si(t.solicitante, `Lo pidió: ${t.solicitante}`),
-    si(t.gestor, `Lo gestiona: ${t.gestor}`),
-    '',
-    url ? `Verlo en la app: ${url}` : 'Trámites del Registro Automotor.',
-  ].filter((l) => l !== null)
-  return { asunto: `Pendiente hace ${enDias(dias)}: ${tipo} de ${t.dominio}`, texto: lineas.join('\n') }
+  return armarMensaje({
+    asunto: `Pendiente hace ${enDias(dias)}: ${tipo} de ${t.dominio}`,
+    titulo: `${tipo} de ${t.dominio}`,
+    intro: `El trámite #${t.id} sigue abierto y hace ${enDias(dias)} que no se mueve.`,
+    datos: [
+      ['Dominio', t.dominio],
+      ['Trámite', tipo],
+      ['Estado', estado],
+      ['Nº del Registro', t.nro_registro],
+      ['Lo pidió', t.solicitante],
+      ['Lo gestiona', t.gestor],
+    ],
+    // El atajo: abre este trámite, no la bandeja.
+    boton: { texto: `Abrir el trámite #${t.id}`, url: urlTramite(t.id) },
+    nota: 'Este aviso se repite cada semana mientras el trámite siga sin movimiento.',
+  })
 }
 
 function armarMail(t) {
@@ -129,19 +131,19 @@ function armarMail(t) {
   const vendedor = nombre(t.vendedor ? JSON.parse(t.vendedor) : null)
   const comprador = nombre(t.comprador ? JSON.parse(t.comprador) : null)
   const fecha = tr.fecha.split('-').reverse().join('/')
-  const si = (cond, texto) => (cond ? texto : null)
-  const lineas = [
-    `A las ${tr.hora} (${fecha}) es la transferencia de ${t.dominio}.`,
-    '',
-    `Dominio: ${t.dominio}`,
-    si(vendedor, `Vendedor: ${vendedor}`),
-    si(comprador, `Comprador: ${comprador}`),
-    si(tr.anexo?.registro, `Registro: ${tr.anexo?.registro}`),
-    si(tr.solicitud08d, `Solicitud 08 D Nº ${tr.solicitud08d}`),
-    '',
-    `Trámite #${t.id} en Trámites del Registro Automotor.`,
-  ].filter((l) => l !== null)
-  return { asunto: `Transferencia ${t.dominio} a las ${tr.hora}`, texto: lineas.join('\n') }
+  return armarMensaje({
+    asunto: `Transferencia ${t.dominio} a las ${tr.hora}`,
+    titulo: `Transferencia de ${t.dominio}`,
+    intro: `A las ${tr.hora} (${fecha}) es la transferencia de ${t.dominio}.`,
+    datos: [
+      ['Dominio', t.dominio],
+      ['Vendedor', vendedor],
+      ['Comprador', comprador],
+      ['Registro', tr.anexo?.registro],
+      ['Solicitud 08 D', tr.solicitud08d],
+    ],
+    boton: { texto: `Abrir el trámite #${t.id}`, url: urlTramite(t.id) },
+  })
 }
 
 let transporte = null
@@ -157,8 +159,8 @@ function transportador(c) {
   return transporte
 }
 
-export async function enviarMail({ asunto, texto }, c = configMail()) {
-  await transportador(c).sendMail({ from: c.desde, to: c.para.join(', '), subject: asunto, text: texto })
+export async function enviarMail({ asunto, texto, html }, c = configMail()) {
+  await transportador(c).sendMail({ from: c.desde, to: c.para.join(', '), subject: asunto, text: texto, html })
 }
 
 const SELECT_PENDIENTES = `

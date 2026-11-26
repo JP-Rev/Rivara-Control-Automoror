@@ -63,7 +63,23 @@ test('el mail dice qué trámite es y cuánto lleva', () => {
   assert.equal(m.asunto, 'Pendiente hace 8 días: Transferencia de AE229CF')
   assert.match(m.texto, /sigue abierto y hace 8 días que no se mueve/)
   assert.match(m.texto, /Estado: Presentado, sin tomar/)
-  assert.match(m.texto, /Nº de trámite del Registro: 65184/)
+  assert.match(m.texto, /Nº del Registro: 65184/)
   assert.match(m.texto, /Lo pidió: Juan Pablo/)
   assert.doesNotMatch(m.texto, /Lo gestiona/)
+})
+
+test('el recordatorio trae el atajo a ese trámite', (t) => {
+  const antes = process.env.APP_URL
+  t.after(() => { if (antes === undefined) delete process.env.APP_URL; else process.env.APP_URL = antes })
+
+  process.env.APP_URL = 'http://192.168.0.200:1010/'
+  const m = armarRecordatorio(tramite({ id: 7 }), AHORA)
+  assert.match(m.texto, /Abrir el trámite #7: http:\/\/192\.168\.0\.200:1010\/#tramite-7/)
+  assert.match(m.html, /href="http:\/\/192\.168\.0\.200:1010\/#tramite-7"/)
+
+  // Sin APP_URL el mail sale igual, sin botón.
+  delete process.env.APP_URL
+  const sin = armarRecordatorio(tramite({ id: 7 }), AHORA)
+  assert.doesNotMatch(sin.texto, /Abrir el trámite/)
+  assert.doesNotMatch(sin.html, /<a href/)
 })

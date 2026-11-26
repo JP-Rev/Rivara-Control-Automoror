@@ -25,6 +25,13 @@ const TITULOS = {
   password: 'Contraseña de respaldo',
 }
 
+// Atajo de los mails: .../#tramite-7 abre ese trámite al entrar. Es lo
+// único que la app lee de la dirección; el resto de la navegación no la toca.
+function tramiteDeLaDireccion() {
+  const n = Number(window.location.hash.match(/^#tramite-(\d+)$/)?.[1])
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
 // Marca de "hasta cuando ya vi la normativa", en este navegador. Puede no
 // haber almacenamiento (ventana privada): entonces no se marcan nuevas.
 const MARCA_NORMATIVA = 'automotor.normativaVista'
@@ -74,7 +81,7 @@ function App() {
 
   // Ventanas: se pueden apilar (detalle -> DDJJ, detalle -> vehiculo).
   const [nuevo, setNuevo] = useState(null)        // { dominio }
-  const [detalle, setDetalle] = useState(null)    // id
+  const [detalle, setDetalle] = useState(() => tramiteDeLaDireccion())    // id
   const [ddjj, setDdjj] = useState(null)          // tramite
   const [vehiculo, setVehiculo] = useState(null)  // objeto, o { nuevo: true, dominio? }
   const [leerDoc, setLeerDoc] = useState(null)    // { vehiculo? }
@@ -160,6 +167,17 @@ function App() {
     if (usuario) cargarNormativa()
   }, [usuario, cargarNormativa])
 
+  // Si se abre el mismo enlace con la app ya abierta (otra pestaña, o dos
+  // mails seguidos), cambia de trámite sin recargar.
+  useEffect(() => {
+    const alCambiar = () => {
+      const id = tramiteDeLaDireccion()
+      if (id) setDetalle(id)
+    }
+    window.addEventListener('hashchange', alCambiar)
+    return () => window.removeEventListener('hashchange', alCambiar)
+  }, [])
+
   useEffect(() => {
     if (!usuario) return
     const id = setInterval(() => { if (document.visibilityState === 'visible') cargarTramites() }, REFRESCO_MS)
@@ -178,6 +196,15 @@ function App() {
       window.removeEventListener('keydown', alTeclear)
     }
   }, [menuAbierto])
+
+  // Al cerrar se saca el #tramite-N de la dirección: si no, recargar la
+  // página volvería a abrirlo, y el mismo atajo no se podría usar de nuevo.
+  const cerrarDetalle = () => {
+    setDetalle(null)
+    if (tramiteDeLaDireccion()) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    }
+  }
 
   const ir = (id) => {
     // Al abrir Normativa se recuerda la marca anterior (para resaltar las
@@ -420,8 +447,8 @@ function App() {
       {detalle && catalogo && (
         <DetalleTramite key={`${detalle}-${versionDetalle}`} id={detalle} catalogo={catalogo} usuario={usuario}
                         onCambio={actualizarTramite}
-                        onBorrado={(id) => { setTramites((l) => l.filter((t) => t.id !== id)); setDetalle(null) }}
-                        onCerrar={() => setDetalle(null)}
+                        onBorrado={(id) => { setTramites((l) => l.filter((t) => t.id !== id)); cerrarDetalle() }}
+                        onCerrar={cerrarDetalle}
                         onVehiculo={(v) => setVehiculo(v)}
                         onDdjj={(t) => setDdjj(t)}
                         onAnexo08d={(t) => setAnexo(t)} />
