@@ -45,6 +45,8 @@ services:
       APP_URL: ${APP_URL:-}
       NORMATIVA_FEED_URL: ${NORMATIVA_FEED_URL:-}
       NORMATIVA_MINUTOS: ${NORMATIVA_MINUTOS:-30}
+      NORMATIVA_CHEQUEO_MINUTOS: ${NORMATIVA_CHEQUEO_MINUTOS:-60}
+      NORMATIVA_FALLA_HORAS: ${NORMATIVA_FALLA_HORAS:-2}
     # Disco de datos del contrato (§7): el DIRECTORIO, nunca el .db suelto.
     volumes:
       - /storage/automotor:/data

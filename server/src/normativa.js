@@ -1,3 +1,6 @@
+import { db } from './db.js'
+import { configMail, enviarMail } from './avisos.js'
+
 // Normativa: las disposiciones y circulares de APROA, por el feed RSS que
 // publica su propio sitio (es un WordPress: /feed/ son las ultimas diez
 // publicaciones, que es justo lo que se ve en "Disposiciones y circulares").
@@ -10,6 +13,10 @@
 // pagina lo lea directo (CORS), y asi se pide una vez para todos. Se guarda
 // en memoria NORMATIVA_MINUTOS (30 por defecto); si al renovarlo falla, se
 // sigue mostrando lo ultimo que se leyo, con el aviso.
+//
+// Ademas el servidor lo mira solo cada NORMATIVA_CHEQUEO_MINUTOS y manda un
+// mail cuando APROA publica algo nuevo, o cuando hace horas que el feed no
+// se puede leer (ver "aviso por mail", al final).
 
 const FEED_POR_DEFECTO = 'https://www.aproa.org.ar/feed/'
 const TIMEOUT_MS = 15_000
@@ -102,4 +109,137 @@ export async function obtenerNormativa({ forzar = false } = {}) {
   }
   await pidiendo
   return { ...cache, fuente: url }
+}
+
+/* ------------------------- aviso por mail ------------------------- */
+
+// Cada cuanto se mira el feed por su cuenta (sin que nadie entre a la app).
+const CHEQUEO_MINUTOS = () => Math.max(5, Number(process.env.NORMATIVA_CHEQUEO_MINUTOS) || 60)
+// No se avisa a la primera falla (puede ser un rato de internet): recien
+// cuando lleva este tiempo caido. Despues, un recordatorio por dia.
+const HORAS_PARA_AVISAR = () => Math.max(1, Number(process.env.NORMATIVA_FALLA_HORAS) || 2)
+const HORA_MS = 60 * 60_000
+
+// Lo que identifica una disposicion. Casi siempre el enlace; si no viene,
+// la fecha y el titulo.
+export const claveDe = (it) => it.enlace || `${it.fecha}|${it.titulo}`
+
+/**
+ * Anota las disposiciones del feed y devuelve las que no estaban.
+ * La primera vez (tabla vacia) se anotan todas sin avisar: si no, al
+ * instalar la app saldrian diez mails de normativa vieja.
+ */
+export function registrarYDetectarNuevas(items) {
+  const anotar = db.prepare('INSERT OR IGNORE INTO normativa_vista (clave, titulo, fecha, enlace) VALUES (?, ?, ?, ?)')
+  const conocidas = db.prepare('SELECT COUNT(*) AS n FROM normativa_vista').get().n
+  const nuevas = []
+  db.transaction(() => {
+    for (const it of items) {
+      if (anotar.run(claveDe(it), it.titulo, it.fecha, it.enlace).changes > 0) nuevas.push(it)
+    }
+  })()
+  return conocidas === 0 ? [] : nuevas
+}
+
+const fechaCorta = (iso) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : 'sin fecha')
+
+export function armarMailNuevas(items) {
+  const una = items.length === 1
+  const lineas = [
+    una
+      ? 'APROA publicó una disposición nueva:'
+      : `APROA publicó ${items.length} disposiciones nuevas:`,
+    '',
+    ...items.flatMap((it) => [
+      `${it.titulo} (${fechaCorta(it.fecha)})`,
+      ...(it.resumen ? [it.resumen] : []),
+      ...(it.enlace ? [it.enlace] : []),
+      '',
+    ]),
+    'Están también en Normativa, en Trámites del Registro Automotor.',
+  ]
+  return {
+    asunto: una ? `Normativa nueva: ${items[0].titulo}` : `${items.length} normativas nuevas de APROA`,
+    texto: lineas.join('\n'),
+  }
+}
+
+const estadoFeed = () => db.prepare('SELECT * FROM normativa_estado WHERE id = 1').get() || { fallando_desde: null, avisado_en: null }
+const guardarEstado = (fallandoDesde, avisadoEn) =>
+  db.prepare('INSERT INTO normativa_estado (id, fallando_desde, avisado_en) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET fallando_desde = excluded.fallando_desde, avisado_en = excluded.avisado_en')
+    .run(fallandoDesde, avisadoEn)
+
+/**
+ * Decide si hay que avisar que el feed esta caido, sin mandar nada: avisa
+ * recien cuando lleva horas fallando, y despues una vez por dia.
+ */
+export function avisoDeFalla(estado, ahora = new Date(), horas = HORAS_PARA_AVISAR()) {
+  const desde = estado.fallando_desde ? Date.parse(estado.fallando_desde) : null
+  if (!desde || ahora - desde < horas * HORA_MS) return false
+  if (!estado.avisado_en) return true
+  return ahora - Date.parse(estado.avisado_en) >= 24 * HORA_MS
+}
+
+async function revisarNormativa() {
+  const { items, error, fuente } = await obtenerNormativa({ forzar: true })
+  const c = configMail()
+  const puedeAvisar = c.habilitado && Boolean(c.desde) && c.para.length > 0
+  const ahora = new Date()
+  const estado = estadoFeed()
+
+  if (error) {
+    const desde = estado.fallando_desde || ahora.toISOString()
+    if (puedeAvisar && avisoDeFalla({ ...estado, fallando_desde: desde }, ahora)) {
+      const horas = Math.round((ahora - Date.parse(desde)) / HORA_MS)
+      try {
+        await enviarMail({
+          asunto: 'No se puede leer la normativa de APROA',
+          texto: [
+            `Hace ${horas} h que la app no puede leer el feed de normativa.`,
+            '',
+            error,
+            `Feed: ${fuente}`,
+            '',
+            'En la app se sigue mostrando lo último que se leyó.',
+          ].join('\n'),
+        }, c)
+        guardarEstado(desde, ahora.toISOString())
+        console.warn(`Aviso de feed de normativa caído enviado (${horas} h).`)
+        return
+      } catch (e) {
+        console.warn(`No se pudo avisar que el feed de normativa falla: ${e.message}`)
+      }
+    }
+    guardarEstado(desde, estado.avisado_en)
+    return
+  }
+
+  // Volvio a andar: si se habia avisado, se avisa que se recupero.
+  if (estado.fallando_desde) {
+    if (puedeAvisar && estado.avisado_en) {
+      await enviarMail({
+        asunto: 'La normativa de APROA se lee de nuevo',
+        texto: `El feed de normativa volvió a responder.\n\nFeed: ${fuente}`,
+      }, c).catch((e) => console.warn(`No se pudo avisar la recuperación: ${e.message}`))
+    }
+    guardarEstado(null, null)
+  }
+
+  const nuevas = registrarYDetectarNuevas(items)
+  if (!nuevas.length || !puedeAvisar) return
+  try {
+    await enviarMail(armarMailNuevas(nuevas), c)
+    console.log(`Aviso de normativa nueva enviado: ${nuevas.map((n) => n.titulo).join(', ')}`)
+  } catch (e) {
+    // Ya quedaron anotadas: no se vuelve a avisar de estas. Es preferible a
+    // repetir el mail en cada vuelta si el SMTP esta caido.
+    console.warn(`No se pudo avisar la normativa nueva: ${e.message}`)
+  }
+}
+
+export function iniciarNormativa() {
+  const vuelta = () => revisarNormativa().catch((e) => console.warn(`Normativa: ${e.message}`))
+  setInterval(vuelta, CHEQUEO_MINUTOS() * 60_000).unref()
+  // Al arrancar, despues de la lectura de las planillas.
+  setTimeout(vuelta, 20_000).unref()
 }

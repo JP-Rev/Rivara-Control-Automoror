@@ -60,3 +60,40 @@ test('saca el "<- Bajar" con que APROA cierra cada resumen', () => {
   assert.equal(it.resumen, 'Tema : Circular DN 30/2026 – (Fecha: 24/11/2026)Requisitos para el año modelo 2027.')
   assert.equal(it.enlace, 'https://www.aproa.org.ar/circular-dn-30-2026/')
 })
+
+/* --------- aviso por mail de normativa nueva --------- */
+
+import { armarMailNuevas, avisoDeFalla, claveDe } from '../src/normativa.js'
+
+const UNA = { titulo: 'Circular DN 30/2026', enlace: 'https://www.aproa.org.ar/circular-dn-30-2026/', fecha: '2026-11-24T15:19:03.000Z', resumen: 'Año modelo 2027.' }
+
+test('identifica cada disposición por su enlace, o por fecha y título', () => {
+  assert.equal(claveDe(UNA), UNA.enlace)
+  assert.equal(claveDe({ titulo: 'X', enlace: '', fecha: '2026-01-01' }), '2026-01-01|X')
+})
+
+test('el mail de normativa nueva', () => {
+  const uno = armarMailNuevas([UNA])
+  assert.equal(uno.asunto, 'Normativa nueva: Circular DN 30/2026')
+  assert.match(uno.texto, /APROA publicó una disposición nueva/)
+  assert.match(uno.texto, /Circular DN 30\/2026 \(24\/11\/2026\)/)
+  assert.match(uno.texto, /https:\/\/www\.aproa\.org\.ar\/circular-dn-30-2026\//)
+
+  const dos = armarMailNuevas([UNA, { ...UNA, titulo: 'Otra', enlace: 'https://x.org/2' }])
+  assert.equal(dos.asunto, '2 normativas nuevas de APROA')
+  assert.match(dos.texto, /APROA publicó 2 disposiciones nuevas/)
+})
+
+test('la falla se avisa recién a las horas, y después una vez por día', () => {
+  const t = (h) => new Date(Date.parse('2026-11-26T12:00:00Z') - h * 3600e3).toISOString()
+  const ahora = new Date('2026-11-26T12:00:00Z')
+  // Recién caído: todavía no.
+  assert.equal(avisoDeFalla({ fallando_desde: t(1), avisado_en: null }, ahora, 2), false)
+  assert.equal(avisoDeFalla({ fallando_desde: t(3), avisado_en: null }, ahora, 2), true)
+  // Ya avisado hoy: no se repite.
+  assert.equal(avisoDeFalla({ fallando_desde: t(5), avisado_en: t(3) }, ahora, 2), false)
+  // Sigue caído al día siguiente: se recuerda.
+  assert.equal(avisoDeFalla({ fallando_desde: t(30), avisado_en: t(25) }, ahora, 2), true)
+  // Anda bien: nada.
+  assert.equal(avisoDeFalla({ fallando_desde: null, avisado_en: null }, ahora, 2), false)
+})

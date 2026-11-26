@@ -144,6 +144,24 @@ export function migrate() {
     );
     CREATE INDEX IF NOT EXISTS eventos_tramite ON tramite_eventos(tramite_id);
 
+    -- Normativa de APROA ya conocida: lo que no esta aca es nuevo y se avisa
+    -- por mail una sola vez.
+    CREATE TABLE IF NOT EXISTS normativa_vista (
+      clave     TEXT PRIMARY KEY,
+      titulo    TEXT NOT NULL DEFAULT '',
+      fecha     TEXT NOT NULL DEFAULT '',
+      enlace    TEXT NOT NULL DEFAULT '',
+      visto_en  TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    -- Una sola fila: si el feed esta fallando y desde cuando, para avisar por
+    -- mail una vez por racha y no en cada lectura.
+    CREATE TABLE IF NOT EXISTS normativa_estado (
+      id             INTEGER PRIMARY KEY CHECK (id = 1),
+      fallando_desde TEXT,
+      avisado_en     TEXT
+    );
+
     -- Una fila por intento de leer una planilla de la red.
     CREATE TABLE IF NOT EXISTS sincronizaciones (
       id          INTEGER PRIMARY KEY,

@@ -213,6 +213,19 @@ Cada disposición se abre en la web de APROA; se puede buscar por número o
 palabra. El menú cuenta las publicadas desde la última vez que se abrió la
 sección en ese navegador, y esas se marcan como «Nueva».
 
+### Aviso por mail de normativa nueva
+
+El servidor mira el feed por su cuenta cada `NORMATIVA_CHEQUEO_MINUTOS` (60) y
+manda un mail al mismo destinatario que los otros avisos cuando APROA publica
+algo que no estaba. Lo ya conocido queda en la tabla `normativa_vista`, así que
+no se repite; la primera vez se anota todo sin avisar, para no mandar diez
+mails de normativa vieja al instalar.
+
+Si el feed no se puede leer, avisa **una vez** cuando ya lleva
+`NORMATIVA_FALLA_HORAS` (2) caído, y después un recordatorio por día mientras
+siga así. Cuando vuelve a andar, avisa que se recuperó. Una falla corta no
+genera ningún mail.
+
 ## Documentos guardados
 
 Quedan en la base (tabla `documentos`, entran en el backup), con fecha y
@@ -294,6 +307,7 @@ Todas en el `.env` al lado del compose. Ver `.env.example`.
 | `APP_URL` | no | Dirección de la app, para el enlace de los mails |
 | `CHROMIUM_PATH` | no | Chromium para bajar el título digital (la imagen ya lo trae en `/usr/bin/chromium`) |
 | `NORMATIVA_FEED_URL`, `NORMATIVA_MINUTOS` | no | Feed RSS de la sección Normativa (por defecto el de APROA en rss.app) y cada cuántos minutos se relee (30) |
+| `NORMATIVA_CHEQUEO_MINUTOS`, `NORMATIVA_FALLA_HORAS` | no | Cada cuánto el servidor revisa el feed para avisar por mail (60) y cuántas horas caído antes de avisar la falla (2) |
 | `AUTOMOTOR_ADMIN_EMAIL`, `AUTOMOTOR_ADMIN_PASSWORD` | no | Usuario de emergencia |
 
 > **Seguridad:** la contraseña de Windows queda escrita en el `.env` del
