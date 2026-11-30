@@ -50,7 +50,7 @@ export default function Usuarios({ usuario }) {
     setPruebaMail(null)
     try {
       const r = await api.probarAviso()
-      setPruebaMail({ ok: true, texto: `Mail de prueba enviado a ${r.para.join(', ')}.` })
+      setPruebaMail({ ok: true, texto: `Mail de prueba enviado a ${r.para.join(', ')}${r.servidor ? ` por ${r.servidor}` : ''}.` })
     } catch (e) {
       setPruebaMail({ ok: false, texto: e.message })
     } finally {

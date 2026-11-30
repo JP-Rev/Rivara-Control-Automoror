@@ -173,6 +173,11 @@ certificado, porque el relay —si ofreciera STARTTLS— usaría uno propio y la
 conexión no sale de la red interna. Cuando sí hay usuario y clave (Office 365
 directo, como antes), se autentica y se verifica el certificado como siempre.
 
+Si el servidor de correo no contesta, el envío corta a los 10 segundos: antes
+quedaba esperando hasta dos minutos y quien apretaba «Probar aviso por mail»
+no veía ni el error. El mensaje dice **contra qué servidor y puerto** falló,
+que suele ser el dato que falta cuando el `.env` quedó apuntando a otro lado.
+
 ## Fecha de la transferencia y aviso por mail
 
 Al imprimir el **Anexo 08 D** se pregunta **qué día y a qué hora** es la

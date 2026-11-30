@@ -60,6 +60,11 @@ export function estadoAvisos() {
   return {
     habilitado: c.habilitado && Boolean(c.desde),
     para: c.para,
+    // Contra que servidor se manda: cuando algo falla, es el primer dato que
+    // hace falta (y no es un secreto, a diferencia de la clave).
+    servidor: `${c.servidor}:${c.puerto}`,
+    desde: c.desde,
+    conUsuario: Boolean(c.usuario),
     minutosAntes: MINUTOS_ANTES,
     diasRecordatorio: diasRecordatorio(),
   }
@@ -172,6 +177,12 @@ export function opcionesTransporte(c) {
     secure: c.puerto === 465,
     ...(conAuth ? { auth: { user: c.usuario, pass: c.clave } } : {}),
     ...(conAuth || c.puerto === 465 ? {} : { tls: { rejectUnauthorized: false } }),
+    // Sin estos limites, un servidor mal configurado deja el envio colgado
+    // dos minutos: quien aprieta "Probar aviso por mail" no ve ni el error.
+    // El relay esta en la misma red de Docker y contesta al instante.
+    connectionTimeout: 10_000,
+    greetingTimeout: 10_000,
+    socketTimeout: 30_000,
   }
 }
 

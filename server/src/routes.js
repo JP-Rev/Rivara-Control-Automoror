@@ -815,9 +815,11 @@ api.post('/avisos/prueba', requireAdmin, async (_req, res) => {
       ],
       nota: 'Lo manda «Probar aviso por mail», en Usuarios.',
     }))
-    res.json({ ok: true, para: estado.para })
+    res.json({ ok: true, para: estado.para, servidor: estado.servidor })
   } catch (e) {
-    res.status(502).json({ error: `No se pudo mandar: ${e.message}` })
+    // Con el servidor a la vista: casi siempre el problema es que apunta a
+    // donde no debe, y el mensaje solo no lo dice.
+    res.status(502).json({ error: `No se pudo mandar por ${estado.servidor}: ${e.message}` })
   }
 })
 
