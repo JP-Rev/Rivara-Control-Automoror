@@ -157,6 +157,22 @@ derecho a ese trámite (`APP_URL` + `#tramite-N`); la app lee ese atajo al
 entrar y lo saca de la dirección al cerrar. Sin `APP_URL` el mail sale igual,
 sin botón.
 
+### Por dónde salen
+
+Los mails no van directo a Office 365: salen por el **relay interno** de la
+intranet (el servicio `notificador`, en la red Docker `correo`), que es el que
+guarda la credencial. Por eso el `docker-compose.yml` suma el servicio a esa
+red externa y nombra también `default`: al declarar `networks`, Compose saca
+el servicio de la red por defecto, y los contenedores de la app dejarían de
+verse entre sí.
+
+El relay no pide usuario ni TLS, así que `SMTP_USER` y `SMTP_PASS` van
+**vacíos**. Con `SMTP_USER` vacío la app no manda `auth` en absoluto (no manda
+credenciales en blanco, que harían fallar la entrega), y no verifica el
+certificado, porque el relay —si ofreciera STARTTLS— usaría uno propio y la
+conexión no sale de la red interna. Cuando sí hay usuario y clave (Office 365
+directo, como antes), se autentica y se verifica el certificado como siempre.
+
 ## Fecha de la transferencia y aviso por mail
 
 Al imprimir el **Anexo 08 D** se pregunta **qué día y a qué hora** es la
@@ -314,7 +330,7 @@ Todas en el `.env` al lado del compose. Ver `.env.example`.
 | `SYNC_MINUTOS` | no | Mínimo entre lecturas automáticas (10) |
 | `DDJJ_LUGAR`, `DDJJ_SECCIONAL` | no | Lo que sale en la DDJJ (editable en cada una) |
 | `DNRPA_EMAIL`, `DNRPA_TELEFONO` | no | Contacto que el bot carga en la Transferencia Digital (por defecto jreale@rivara.com.ar · 2346472000) |
-| `SMTP_HABILITADO`, `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | no | Aviso por mail media hora antes de cada transferencia (mismos nombres que Informar CPE). Se prueba desde Usuarios → «Probar aviso por mail» |
+| `SMTP_HABILITADO`, `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | no | Correo de los avisos. Por defecto el relay interno (`notificador:25`), sin usuario ni clave. Se prueba desde Usuarios → «Probar aviso por mail» |
 | `AVISO_TRANSFERENCIA_PARA` | no | A quién va el aviso (por defecto jreale@rivara.com.ar) |
 | `RECORDATORIO_DIAS` | no | Días sin movimiento antes de recordar un trámite abierto, y entre un recordatorio y el siguiente (7) |
 | `APP_URL` | no | Dirección de la app, para el enlace de los mails |

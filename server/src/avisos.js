@@ -44,8 +44,9 @@ export function fechaSqlite(v) {
 export function configMail(env = process.env) {
   return {
     habilitado: /^(1|true|si|sí|yes)$/i.test(env.SMTP_HABILITADO || ''),
-    servidor: (env.SMTP_SERVER || 'smtp.office365.com').trim(),
-    puerto: Number(env.SMTP_PORT || 587),
+    // El relay interno de la intranet, que es quien habla con Office 365.
+    servidor: (env.SMTP_SERVER || 'notificador').trim(),
+    puerto: Number(env.SMTP_PORT || 25),
     usuario: (env.SMTP_USER || '').trim(),
     clave: env.SMTP_PASS || '',
     desde: (env.SMTP_FROM || env.SMTP_USER || '').trim(),
@@ -147,14 +148,39 @@ function armarMail(t) {
 }
 
 let transporte = null
+/**
+ * Como se conecta al servidor de correo.
+ *
+ * Hoy se manda al relay interno de la intranet (SMTP_SERVER=notificador,
+ * puerto 25), que es el que habla con Office 365: la credencial vive ahi y
+ * no en el .env de cada app.
+ *
+ * Sin SMTP_USER no se manda "auth" (ni siquiera vacio): el relay no pide
+ * usuario, y mandarle credenciales en blanco lo haria fallar.
+ *
+ * El relay tampoco pide TLS. Si igual ofreciera STARTTLS, seria con un
+ * certificado propio que no valida contra ninguna autoridad: como no se le
+ * manda ninguna credencial y la conexion no sale de la red interna de
+ * Docker, no se verifica el certificado. Cuando SI hay usuario y clave
+ * (Office 365 directo), se verifica como siempre.
+ */
+export function opcionesTransporte(c) {
+  const conAuth = Boolean(c.usuario)
+  return {
+    host: c.servidor,
+    port: c.puerto,
+    secure: c.puerto === 465,
+    ...(conAuth ? { auth: { user: c.usuario, pass: c.clave } } : {}),
+    ...(conAuth || c.puerto === 465 ? {} : { tls: { rejectUnauthorized: false } }),
+  }
+}
+
 function transportador(c) {
-  if (!transporte) {
-    transporte = nodemailer.createTransport({
-      host: c.servidor,
-      port: c.puerto,
-      secure: c.puerto === 465,
-      auth: c.usuario ? { user: c.usuario, pass: c.clave } : undefined,
-    })
+  // Se rearma si cambio la configuracion (otro servidor, otro puerto).
+  const huella = JSON.stringify([c.servidor, c.puerto, c.usuario])
+  if (!transporte || transporte.rivaraHuella !== huella) {
+    transporte = nodemailer.createTransport(opcionesTransporte(c))
+    transporte.rivaraHuella = huella
   }
   return transporte
 }

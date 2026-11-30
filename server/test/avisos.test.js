@@ -83,3 +83,33 @@ test('el recordatorio trae el atajo a ese trámite', (t) => {
   assert.doesNotMatch(sin.texto, /Abrir el trámite/)
   assert.doesNotMatch(sin.html, /<a href/)
 })
+
+/* --------- como se conecta al servidor de correo --------- */
+
+import { configMail, opcionesTransporte } from '../src/avisos.js'
+
+test('al relay interno se va sin usuario, sin clave y sin verificar el certificado', () => {
+  const c = configMail({ SMTP_HABILITADO: 'true', SMTP_SERVER: 'notificador', SMTP_PORT: '25', SMTP_USER: '', SMTP_PASS: '', SMTP_FROM: 'avisos@rivara.com.ar' })
+  const o = opcionesTransporte(c)
+  assert.equal(o.host, 'notificador')
+  assert.equal(o.port, 25)
+  assert.equal(o.secure, false)
+  // Ni siquiera la clave "auth": con credenciales vacías el relay falla.
+  assert.equal('auth' in o, false)
+  assert.equal(o.tls.rejectUnauthorized, false)
+})
+
+test('con usuario y clave (Office 365 directo) se autentica y se verifica el certificado', () => {
+  const c = configMail({ SMTP_SERVER: 'smtp.office365.com', SMTP_PORT: '587', SMTP_USER: 'cuenta@rivara.com.ar', SMTP_PASS: 'x' })
+  const o = opcionesTransporte(c)
+  assert.deepEqual(o.auth, { user: 'cuenta@rivara.com.ar', pass: 'x' })
+  assert.equal('tls' in o, false)
+  assert.equal(o.secure, false)
+  assert.equal(opcionesTransporte(configMail({ SMTP_PORT: '465', SMTP_USER: 'a', SMTP_PASS: 'b' })).secure, true)
+})
+
+test('sin SMTP_SERVER ni SMTP_PORT se usa el relay interno', () => {
+  const c = configMail({})
+  assert.equal(c.servidor, 'notificador')
+  assert.equal(c.puerto, 25)
+})

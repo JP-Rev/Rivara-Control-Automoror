@@ -35,8 +35,10 @@ services:
       DNRPA_EMAIL: ${DNRPA_EMAIL:-}
       DNRPA_TELEFONO: ${DNRPA_TELEFONO:-}
       SMTP_HABILITADO: ${SMTP_HABILITADO:-false}
-      SMTP_SERVER: ${SMTP_SERVER:-smtp.office365.com}
-      SMTP_PORT: ${SMTP_PORT:-587}
+      # El relay interno (servicio "notificador" de la red "correo"): es el
+      # que tiene la credencial de Office 365. No pide usuario ni TLS.
+      SMTP_SERVER: ${SMTP_SERVER:-notificador}
+      SMTP_PORT: ${SMTP_PORT:-25}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_FROM: ${SMTP_FROM:-}
@@ -47,6 +49,10 @@ services:
       NORMATIVA_MINUTOS: ${NORMATIVA_MINUTOS:-30}
       NORMATIVA_CHEQUEO_MINUTOS: ${NORMATIVA_CHEQUEO_MINUTOS:-60}
       NORMATIVA_FALLA_HORAS: ${NORMATIVA_FALLA_HORAS:-2}
+    # "correo" es la red del relay de notificaciones. Hay que nombrar tambien
+    # "default": al declarar networks, Compose saca el servicio de la red por
+    # defecto, y los contenedores de la app dejarian de verse entre si.
+    networks: [default, correo]
     # Disco de datos del contrato (§7): el DIRECTORIO, nunca el .db suelto.
     volumes:
       - /storage/automotor:/data
@@ -59,3 +65,8 @@ services:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+# La crea el stack del relay; esta app solo se engancha.
+networks:
+  correo:
+    external: true
