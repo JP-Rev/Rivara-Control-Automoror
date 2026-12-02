@@ -43,11 +43,16 @@ export function listaDeDestinatarios(texto) {
     .filter((d) => MAIL.test(d.mail) && !vistos.has(d.mail.toLowerCase()) && vistos.add(d.mail.toLowerCase()))
 }
 
+// Una variable vacia vale lo mismo que no estar: el compose define
+// VENTA_AVISO_PARA: ${VENTA_AVISO_PARA:-}, asi que en el contenedor SIEMPRE
+// existe, vacia, cuando no esta en el .env.
+const oPorDefecto = (valor, porDefecto) => (String(valor ?? '').trim() ? valor : porDefecto)
+
 /** A quienes propone la pantalla: los de siempre, ya tildados. */
 export function destinatariosSugeridos(env = process.env) {
   return {
-    para: listaDeDestinatarios(env.VENTA_AVISO_PARA ?? PARA_POR_DEFECTO),
-    cc: listaDeDestinatarios(env.VENTA_AVISO_CC ?? CC_POR_DEFECTO),
+    para: listaDeDestinatarios(oPorDefecto(env.VENTA_AVISO_PARA, PARA_POR_DEFECTO)),
+    cc: listaDeDestinatarios(oPorDefecto(env.VENTA_AVISO_CC, CC_POR_DEFECTO)),
   }
 }
 

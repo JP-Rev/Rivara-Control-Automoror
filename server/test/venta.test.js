@@ -21,6 +21,17 @@ test('por defecto propone los ocho de siempre', () => {
   assert.ok(para.some((d) => d.mail === 'mauricio.mazzini@latranqueraverde.com.ar'))
 })
 
+test('una variable vacía vale lo mismo que no estar', () => {
+  // El compose define VENTA_AVISO_PARA: ${VENTA_AVISO_PARA:-}, así que en el
+  // contenedor la variable existe vacía: tiene que caer en la lista de siempre.
+  const vacio = destinatariosSugeridos({ VENTA_AVISO_PARA: '', VENTA_AVISO_CC: '   ' })
+  assert.equal(vacio.para.length, 7)
+  assert.equal(vacio.cc.length, 1)
+  // Y si se configura de verdad, manda lo configurado.
+  const propio = destinatariosSugeridos({ VENTA_AVISO_PARA: 'Uno <uno@rivara.com.ar>', VENTA_AVISO_CC: '' })
+  assert.deepEqual(propio.para.map((d) => d.mail), ['uno@rivara.com.ar'])
+})
+
 test('solo se manda a quien está en la lista configurada', () => {
   const env = { VENTA_AVISO_PARA: 'Uno <uno@rivara.com.ar>, Dos <dos@rivara.com.ar>', VENTA_AVISO_CC: 'Tres <tres@rivara.com.ar>' }
   assert.deepEqual(filtrarPermitidos(['dos@rivara.com.ar', 'TRES@rivara.com.ar'], env).map((d) => d.mail),

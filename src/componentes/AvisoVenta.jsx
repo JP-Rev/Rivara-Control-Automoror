@@ -82,7 +82,15 @@ export default function AvisoVenta({ catalogo, venta, onVenta, elegidos, onElegi
         <legend>A quiénes les llega</legend>
         {grupo('para', 'Para')}
         {grupo('cc', 'En copia')}
-        {!elegidos.para?.length && <small className="ayuda-campo falta">Elegí al menos uno.</small>}
+        {/* Sin lista configurada no hay casillas que tocar: hay que decir por
+            qué, y no solo «elegí al menos uno». */}
+        {!sugeridos.para.length && !sugeridos.cc.length ? (
+          <small className="ayuda-campo falta">
+            No hay destinatarios configurados: hay que cargarlos en VENTA_AVISO_PARA, en el .env del servidor.
+          </small>
+        ) : !elegidos.para?.length && (
+          <small className="ayuda-campo falta">Elegí al menos uno.</small>
+        )}
         <small className="ayuda-campo">
           <Icono clave="info" tamano={14} /> Sale de {catalogo?.avisos?.desde || 'la casilla de la app'}; si contestan, la respuesta te llega a vos.
         </small>
