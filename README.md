@@ -298,6 +298,21 @@ destacado arriba). La CAT trae el Nº de control web, que da acceso al título:
 la ve quien gestiona o quien pidió el trámite. Las fotos y PDF de DNI,
 cédula o título que solo se leen no se guardan.
 
+Se ven todos juntos en la sección **Documentos** del menú, con buscador (por
+dominio, nombre de archivo o tipo), filtro por tipo y orden. Desde ahí se
+abren, se bajan o se salta al trámite del que salieron.
+
+### El nombre de los adjuntos
+
+Los archivos llegan con el nombre que les puso el celular o el escáner
+(`404e19ff-….pdf`, `IMG_20261130_101530.jpg`, `scan0001.pdf`): esos no dicen
+nada en una lista. Cuando el nombre no aporta, la app lo reemplaza
+(`server/src/nombre-archivo.js`): si el archivo es un **título** o una
+**cédula**, se reconoce por su texto y queda como `Titulo-AE229CF.pdf`; si no
+se reconoce, queda `Adjunto-AE229CF-2026-12-02.pdf`. Un nombre que sí dice
+algo («Boleto de compraventa.pdf») se respeta. Los adjuntos se pueden
+renombrar a mano desde Documentos.
+
 ## Título digital desde la CAT
 
 Cuando una transferencia o un duplicado de título queda inscripto, el

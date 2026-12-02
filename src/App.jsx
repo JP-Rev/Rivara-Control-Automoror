@@ -7,6 +7,7 @@ import Bandeja from './pages/Bandeja.jsx'
 import Anexo08d from './pages/Anexo08d.jsx'
 import Ddjj from './pages/Ddjj.jsx'
 import DetalleTramite from './pages/DetalleTramite.jsx'
+import Documentos from './pages/Documentos.jsx'
 import Flota from './pages/Flota.jsx'
 import LeerDocumento from './pages/LeerDocumento.jsx'
 import Login from './pages/Login.jsx'
@@ -20,6 +21,7 @@ import './App.css'
 const TITULOS = {
   bandeja: 'Trámites',
   flota: 'Flota',
+  documentos: 'Documentos',
   normativa: 'Normativa',
   usuarios: 'Usuarios',
   password: 'Contraseña de respaldo',
@@ -275,6 +277,10 @@ function App() {
       items: [{ id: 'flota', label: 'Flota', icono: 'camion', conteo: vehiculos.length }],
     },
     {
+      titulo: 'Documentos',
+      items: [{ id: 'documentos', label: 'Documentos', icono: 'documentos' }],
+    },
+    {
       titulo: 'Consulta',
       // El numero son las disposiciones nuevas desde la ultima visita.
       items: [{ id: 'normativa', label: 'Normativa', icono: 'documento', conteo: nuevasNormativa }],
@@ -416,6 +422,9 @@ function App() {
                 <Flota vehiculos={vehiculos} sincronizacion={sincronizacion} catalogo={catalogo} usuario={usuario}
                        onAbrir={setVehiculo} onNuevo={() => setVehiculo({ nuevo: true })}
                        onLeerDocumento={() => setLeerDoc({})} onLeer={leerAhora} leyendo={leyendo} />
+              )}
+              {vista === 'documentos' && (
+                <Documentos catalogo={catalogo} onAbrirTramite={setDetalle} />
               )}
               {vista === 'normativa' && (
                 <Normativa datos={normativa} vistaAnterior={normativaAnterior} cargando={leyendoNormativa}

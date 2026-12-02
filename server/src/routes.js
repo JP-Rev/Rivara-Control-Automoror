@@ -22,6 +22,7 @@ import { armarZip } from './zip.js'
 import { obtenerNormativa } from './normativa.js'
 import { armarMensaje } from './mail-plantilla.js'
 import { CAMPOS_VENTA, armarAvisoVenta, destinatariosSugeridos, filtrarPermitidos } from './venta.js'
+import { nombrarAdjunto } from './nombre-archivo.js'
 import { datosCatCompletos, interpretarCat, limpiarDatosCat } from './cat.js'
 import { ErrorTitulo, descargarTitulo } from './titulo.js'
 import { enviarMail, estadoAvisos } from './avisos.js'
@@ -921,7 +922,7 @@ api.get('/tramites/:id/documentos', (req, res) => {
 
 // Adjuntar un archivo: el archivo crudo en el cuerpo, su nombre en X-Nombre
 // (codificado) y su tipo en Content-Type. Vale en cualquier estado.
-api.post('/tramites/:id/adjuntos', express.raw({ type: () => true, limit: '15mb' }), (req, res) => {
+api.post('/tramites/:id/adjuntos', express.raw({ type: () => true, limit: '15mb' }), async (req, res) => {
   const t = cargarTramite(req, res)
   if (!t) return
   if (!esGestor(req.usuario) && t.solicitante_id !== req.usuario.id) {
@@ -932,12 +933,17 @@ api.post('/tramites/:id/adjuntos', express.raw({ type: () => true, limit: '15mb'
   try { nombre = nombreArchivo(decodeURIComponent(req.get('X-Nombre') || '')) } catch { nombre = nombreArchivo(req.get('X-Nombre')) }
   const tipoMime = String(req.get('Content-Type') || '').split(';')[0].trim().toLowerCase()
   const mime = /^[a-z0-9.+-]+\/[a-z0-9.+-]+$/.test(tipoMime) ? tipoMime : 'application/octet-stream'
+  // Un nombre que no dice nada (un UUID, "IMG_1234") se cambia por uno con
+  // sentido; si el archivo es un título o una cédula, se reconoce por su texto.
+  const puesto = await nombrarAdjunto(req.body, { nombre, mime, dominio: t.dominio }).catch(() => ({ nombre }))
   db.transaction(() => {
-    guardarDocumento(t.id, 'ADJUNTO', nombre, req.body, req.usuario.id, mime)
-    evento(t.id, req.usuario.id, 'ADJUNTO', { texto: `Adjuntó «${nombre}»` })
+    guardarDocumento(t.id, 'ADJUNTO', puesto.nombre, req.body, req.usuario.id, mime)
+    evento(t.id, req.usuario.id, 'ADJUNTO', {
+      texto: puesto.renombrado ? `Adjuntó «${nombre}», guardado como «${puesto.nombre}»` : `Adjuntó «${puesto.nombre}»`,
+    })
     tocar(t.id)
   })()
-  res.status(201).json({ tramite: leerTramite(t.id), eventos: eventosDe(t.id) })
+  res.status(201).json({ tramite: leerTramite(t.id), eventos: eventosDe(t.id), nombre: puesto.nombre })
 })
 
 api.delete('/documentos/:id', (req, res) => {
@@ -959,6 +965,31 @@ api.get('/vehiculos/:id/documentos', (req, res) => {
   if (!v) return res.status(404).json({ error: 'No existe ese vehículo' })
   const docs = db.prepare(`${SELECT_DOCUMENTO} WHERE t.dominio = ? ORDER BY d.creado_en DESC, d.id DESC`).all(v.dominio)
   res.json({ documentos: docs.filter((d) => puedeVerDocumento(req.usuario, d)).map((d) => documentoPublico(d, req.usuario)) })
+})
+
+// Todos los documentos, para la pantalla que los junta y los filtra. Solo
+// los datos: el archivo se pide de a uno.
+api.get('/documentos', (req, res) => {
+  const docs = db.prepare(`${SELECT_DOCUMENTO} ORDER BY d.creado_en DESC, d.id DESC`).all()
+  res.json({ documentos: docs.filter((d) => puedeVerDocumento(req.usuario, d)).map((d) => documentoPublico(d, req.usuario)) })
+})
+
+// Cambiarle el nombre a un adjunto: para los que ya estaban guardados con un
+// nombre que no dice nada, o cuando no se pudo reconocer que era.
+api.patch('/documentos/:id', (req, res) => {
+  const d = db.prepare(`${SELECT_DOCUMENTO} WHERE d.id = ?`).get(req.params.id)
+  if (!d) return res.status(404).json({ error: 'No existe ese documento' })
+  if (!puedeBorrarDocumento(req.usuario, d)) {
+    return res.status(403).json({ error: d.tipo === 'ADJUNTO' ? 'Lo renombra quien lo subió o quien gestiona' : 'Los documentos que genera la app no se renombran' })
+  }
+  const nombre = nombreArchivo(req.body?.nombre)
+  if (!nombre || nombre === 'archivo') return res.status(400).json({ error: 'Escribí el nombre del archivo' })
+  if (nombre === d.nombre) return res.json({ documento: documentoPublico({ ...d, nombre }, req.usuario) })
+  db.transaction(() => {
+    db.prepare('UPDATE documentos SET nombre = ? WHERE id = ?').run(nombre, d.id)
+    evento(d.tramite_id, req.usuario.id, 'ADJUNTO', { texto: `Renombró «${d.nombre}» a «${nombre}»` })
+  })()
+  res.json({ documento: documentoPublico({ ...d, nombre }, req.usuario) })
 })
 
 api.get('/documentos/:id', (req, res) => {

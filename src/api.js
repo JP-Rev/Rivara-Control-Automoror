@@ -127,3 +127,7 @@ export const borrarDocumento = (id) => pedir(`/documentos/${id}`, { method: 'DEL
 
 // Aviso de venta de una transferencia (a administración, para que facturen).
 export const avisoVenta = (id, datos) => pedir(`/tramites/${id}/aviso-venta`, json('POST', datos))
+
+// Todos los documentos, para la pantalla que los junta y los filtra.
+export const documentos = () => pedir('/documentos')
+export const renombrarDocumento = (id, nombre) => pedir(`/documentos/${id}`, json('PATCH', { nombre }))

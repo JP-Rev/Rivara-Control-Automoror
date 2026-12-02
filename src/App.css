@@ -1104,3 +1104,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .venta-destinatarios { display: flex; flex-wrap: wrap; gap: 4px 16px; flex: 1; min-width: 0; }
 .venta-destinatarios .check { font-size: 13.5px; }
 .ayuda-campo.falta { color: var(--rv-bordo); font-weight: 600; }
+
+/* ---- Pantalla de documentos ---- */
+.documento-renombrar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; }
+.documento-renombrar input { flex: 1; min-width: 200px; }
+.documentos .documento-dato small { color: var(--rv-texto-4); }
+.documentos .documento-dato .patente { font-size: 14px; }
