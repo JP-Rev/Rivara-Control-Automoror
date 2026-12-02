@@ -27,7 +27,13 @@ const PARA_POR_DEFECTO = [
   'Julián Gazzotti <julian.gazzotti@rivara.com.ar>',
   'Mariana Rimoli <marianar@rivara.com.ar>',
 ].join(', ')
-const CC_POR_DEFECTO = 'Claudia Gallo <claudia@rivara.com.ar>'
+// En copia va tambien quien suele mandar el aviso, para que le quede en su
+// casilla: el remitente es rivaras-a, asi que si no esta en la lista no
+// recibe nada.
+const CC_POR_DEFECTO = [
+  'Claudia Gallo <claudia@rivara.com.ar>',
+  'Juan Pablo Reale <jreale@rivara.com.ar>',
+].join(', ')
 
 const MAIL = /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/
 

@@ -15,8 +15,8 @@ test('lee la lista de destinatarios', () => {
 test('por defecto propone los ocho de siempre', () => {
   const { para, cc } = destinatariosSugeridos({})
   assert.equal(para.length, 7)
-  assert.equal(cc.length, 1)
-  assert.equal(cc[0].mail, 'claudia@rivara.com.ar')
+  // En copia: Claudia y quien manda el aviso, para que le quede registrado.
+  assert.deepEqual(cc.map((d) => d.mail), ['claudia@rivara.com.ar', 'jreale@rivara.com.ar'])
   // Mazzini está en otro dominio.
   assert.ok(para.some((d) => d.mail === 'mauricio.mazzini@latranqueraverde.com.ar'))
 })
@@ -26,7 +26,7 @@ test('una variable vacía vale lo mismo que no estar', () => {
   // contenedor la variable existe vacía: tiene que caer en la lista de siempre.
   const vacio = destinatariosSugeridos({ VENTA_AVISO_PARA: '', VENTA_AVISO_CC: '   ' })
   assert.equal(vacio.para.length, 7)
-  assert.equal(vacio.cc.length, 1)
+  assert.equal(vacio.cc.length, 2)
   // Y si se configura de verdad, manda lo configurado.
   const propio = destinatariosSugeridos({ VENTA_AVISO_PARA: 'Uno <uno@rivara.com.ar>', VENTA_AVISO_CC: '' })
   assert.deepEqual(propio.para.map((d) => d.mail), ['uno@rivara.com.ar'])
