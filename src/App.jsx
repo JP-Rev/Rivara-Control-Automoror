@@ -442,7 +442,15 @@ function App() {
                       onAbrir={(id) => { setNuevo(null); setDetalle(id) }}
                       onAgregarVehiculo={usuario.esGestor ? (dominio) => setVehiculo({ nuevo: true, dominio }) : undefined}
                       onCerrar={() => setNuevo(null)}
-                      onCreado={(t) => { actualizarTramite(t); setNuevo(null); setVista('bandeja'); setDetalle(t.id) }} />
+                      onCreado={(t, aviso) => {
+                        actualizarTramite(t)
+                        setNuevo(null)
+                        setVista('bandeja')
+                        setDetalle(t.id)
+                        // Lo que haya pasado con el aviso de venta: salió, o
+                        // el trámite quedó pero el mail no.
+                        if (aviso) setAviso({ tipo: /no se pudo/i.test(aviso) ? 'error' : 'ok', texto: aviso })
+                      }} />
       )}
       {detalle && catalogo && (
         <DetalleTramite key={`${detalle}-${versionDetalle}`} id={detalle} catalogo={catalogo} usuario={usuario}

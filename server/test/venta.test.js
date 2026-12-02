@@ -1,0 +1,78 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { armarAvisoVenta, destinatariosSugeridos, filtrarPermitidos, importe, listaDeDestinatarios } from '../src/venta.js'
+
+test('lee la lista de destinatarios', () => {
+  assert.deepEqual(listaDeDestinatarios('Regina Frascino <regina@rivara.com.ar>, suelto@rivara.com.ar'), [
+    { nombre: 'Regina Frascino', mail: 'regina@rivara.com.ar' },
+    { nombre: 'suelto@rivara.com.ar', mail: 'suelto@rivara.com.ar' },
+  ])
+  // Repetidos y basura quedan afuera.
+  assert.deepEqual(listaDeDestinatarios('a@b.com, A@B.com, no-es-un-mail, <>').map((d) => d.mail), ['a@b.com'])
+  assert.deepEqual(listaDeDestinatarios(''), [])
+})
+
+test('por defecto propone los ocho de siempre', () => {
+  const { para, cc } = destinatariosSugeridos({})
+  assert.equal(para.length, 7)
+  assert.equal(cc.length, 1)
+  assert.equal(cc[0].mail, 'claudia@rivara.com.ar')
+  // Mazzini está en otro dominio.
+  assert.ok(para.some((d) => d.mail === 'mauricio.mazzini@latranqueraverde.com.ar'))
+})
+
+test('solo se manda a quien está en la lista configurada', () => {
+  const env = { VENTA_AVISO_PARA: 'Uno <uno@rivara.com.ar>, Dos <dos@rivara.com.ar>', VENTA_AVISO_CC: 'Tres <tres@rivara.com.ar>' }
+  assert.deepEqual(filtrarPermitidos(['dos@rivara.com.ar', 'TRES@rivara.com.ar'], env).map((d) => d.mail),
+    ['dos@rivara.com.ar', 'tres@rivara.com.ar'])
+  // Una dirección de afuera no pasa, aunque la mande la pantalla.
+  assert.deepEqual(filtrarPermitidos(['ajeno@otrolado.com'], env), [])
+  assert.deepEqual(filtrarPermitidos(undefined, env), [])
+})
+
+test('el importe sale con el símbolo y los puntos de miles', () => {
+  assert.equal(importe('28600', 'USD'), 'US$ 28.600')
+  assert.equal(importe('28600.5', 'USD'), 'US$ 28.600,50')
+  assert.equal(importe('1500000', 'ARS'), '$ 1.500.000')
+  // Escrito a la argentina: el punto son miles.
+  assert.equal(importe('28.600', 'USD'), 'US$ 28.600')
+  assert.equal(importe('1.500.000', 'ARS'), '$ 1.500.000')
+  assert.equal(importe('28.600,50', 'USD'), 'US$ 28.600,50')
+  assert.equal(importe('', 'USD'), '')
+  // Lo que no es un número pasa tal cual.
+  assert.equal(importe('a convenir', 'USD'), 'US$ a convenir')
+})
+
+const TRAMITE = {
+  id: 12, dominio: 'AE550ZM', tipo: 'TRANSFERENCIA',
+  vehiculo: { marca: 'EL FIERRO', modelo: 'SEMIRREMOLQUE 3E', tipoRegistral: 'SEMIRREMOLQUE', categoria: 'ACOPLADO' },
+}
+
+test('el aviso de venta, con el tono del mail que se mandaba a mano', () => {
+  const m = armarAvisoVenta(TRAMITE, {
+    vendidoA: 'Sosa', facturadoA: 'Ferro Delia', productor: '18811',
+    moneda: 'USD', monto: '28600', tipoCambio: '1517',
+    nota: 'Regi, te mantengo al tanto de la tramitación por tema seguro.',
+  })
+  assert.equal(m.asunto, 'Venta Semirremolque AE550ZM')
+  assert.match(m.texto, /les molesto para ir facturando esta unidad que se vendió a Sosa/)
+  assert.match(m.texto, /Facturado a: Ferro Delia \(Prod 18811\)/)
+  assert.match(m.texto, /Importe final: US\$ 28\.600/)
+  assert.match(m.texto, /Tipo de cambio: 1517/)
+  assert.match(m.texto, /Regi, te mantengo al tanto/)
+  assert.match(m.html, /Venta Semirremolque AE550ZM/)
+})
+
+test('sin datos de venta sale igual, sin las filas vacías', () => {
+  const m = armarAvisoVenta(TRAMITE, {})
+  assert.equal(m.asunto, 'Venta Semirremolque AE550ZM')
+  assert.match(m.texto, /les molesto para ir facturando esta unidad\./)
+  assert.doesNotMatch(m.texto, /Vendido a|Importe|Tipo de cambio/)
+  assert.match(m.texto, /Dominio: AE550ZM/)
+})
+
+test('sin tipo registral se usa la categoría de la flota', () => {
+  const sinTipo = { ...TRAMITE, vehiculo: { categoria: 'CAMION' } }
+  assert.equal(armarAvisoVenta(sinTipo, {}).asunto, 'Venta Camión AE550ZM')
+  assert.equal(armarAvisoVenta({ ...TRAMITE, vehiculo: null }, {}).asunto, 'Venta Unidad AE550ZM')
+})

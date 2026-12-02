@@ -21,6 +21,7 @@ import { CONTACTO_DNRPA, datosDnrpa } from './dnrpa.js'
 import { armarZip } from './zip.js'
 import { obtenerNormativa } from './normativa.js'
 import { armarMensaje } from './mail-plantilla.js'
+import { CAMPOS_VENTA, armarAvisoVenta, destinatariosSugeridos, filtrarPermitidos } from './venta.js'
 import { datosCatCompletos, interpretarCat, limpiarDatosCat } from './cat.js'
 import { ErrorTitulo, descargarTitulo } from './titulo.js'
 import { enviarMail, estadoAvisos } from './avisos.js'
@@ -151,6 +152,8 @@ api.get('/catalogo', (_req, res) => {
     dnrpa: { email: CONTACTO_DNRPA.email(), telefono: CONTACTO_DNRPA.telefono() },
     // Aviso por mail antes de una transferencia: si esta configurado y a quien va.
     avisos: estadoAvisos(),
+    // A quienes propone el aviso de venta de una transferencia.
+    ventaAviso: destinatariosSugeridos(),
     ddjj: {
       lugar: process.env.DDJJ_LUGAR || 'Buenos Aires',
       seccional: process.env.DDJJ_SECCIONAL || '',
@@ -821,6 +824,51 @@ api.post('/avisos/prueba', requireAdmin, async (_req, res) => {
     // donde no debe, y el mensaje solo no lo dice.
     res.status(502).json({ error: `No se pudo mandar por ${estado.servidor}: ${e.message}` })
   }
+})
+
+/* --------------------------- aviso de venta --------------------------- */
+
+// Le avisa a administracion que se vendio la unidad, para que la facturen.
+// Va a los destinatarios que se eligen en la pantalla, siempre dentro de la
+// lista configurada (ver venta.js).
+api.post('/tramites/:id/aviso-venta', async (req, res) => {
+  const t = cargarTramite(req, res)
+  if (!t) return
+  if (!tipoDe(t.tipo)?.vendedor) return res.status(400).json({ error: 'El aviso de venta es para transferencias' })
+  if (!esGestor(req.usuario) && t.solicitante_id !== req.usuario.id) {
+    return res.status(403).json({ error: 'Lo puede mandar quien gestiona o quien pidió el trámite' })
+  }
+  const estado = estadoAvisos()
+  if (!estado.habilitado) return res.status(400).json({ error: 'El correo está apagado: falta SMTP_HABILITADO=true y SMTP_FROM en el .env.' })
+
+  const para = filtrarPermitidos(req.body?.para)
+  const cc = filtrarPermitidos(req.body?.cc)
+  if (!para.length) return res.status(400).json({ error: 'Elegí al menos un destinatario' })
+
+  const venta = {}
+  for (const k of CAMPOS_VENTA) venta[k] = texto(req.body?.[k], k === 'nota' ? 500 : 80)
+  venta.moneda = ['USD', 'ARS'].includes(venta.moneda) ? venta.moneda : ''
+
+  const tramite = leerTramite(t.id)
+  try {
+    await enviarMail({
+      ...armarAvisoVenta(tramite, venta),
+      para: para.map((d) => d.mail),
+      cc: cc.map((d) => d.mail),
+      // Si contestan, que le llegue a quien lo mandó y no al buzón del relay.
+      responderA: req.usuario.email,
+    })
+  } catch (e) {
+    return res.status(502).json({ error: `No se pudo mandar por ${estado.servidor}: ${e.message}` })
+  }
+
+  db.transaction(() => {
+    const previo = t.transferencia ? JSON.parse(t.transferencia) : {}
+    const nuevo = { ...previo, venta: { ...venta, avisadoEn: new Date().toISOString(), para: para.map((d) => d.mail), cc: cc.map((d) => d.mail) } }
+    db.prepare("UPDATE tramites SET transferencia = ?, actualizado_en = datetime('now') WHERE id = ?").run(JSON.stringify(nuevo), t.id)
+    evento(t.id, req.usuario.id, 'VENTA', { texto: `Avisó la venta a ${[...para, ...cc].map((d) => d.nombre).join(', ')}` })
+  })()
+  res.json({ tramite: leerTramite(t.id), eventos: eventosDe(t.id), para: para.map((d) => d.nombre), cc: cc.map((d) => d.nombre) })
 })
 
 /* ------------------------------ documentos ------------------------------ */

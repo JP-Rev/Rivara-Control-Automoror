@@ -196,8 +196,23 @@ function transportador(c) {
   return transporte
 }
 
-export async function enviarMail({ asunto, texto, html }, c = configMail()) {
-  await transportador(c).sendMail({ from: c.desde, to: c.para.join(', '), subject: asunto, text: texto, html })
+/**
+ * @param m  { asunto, texto, html } y, opcionalmente:
+ *   para / cc      a quien va (por defecto, AVISO_TRANSFERENCIA_PARA)
+ *   responderA     para que la respuesta no vuelva al buzon del relay
+ */
+export async function enviarMail(m, c = configMail()) {
+  const para = m.para?.length ? m.para : c.para
+  if (!para.length) throw new Error('no hay a quién mandarlo')
+  await transportador(c).sendMail({
+    from: c.desde,
+    to: para.join(', '),
+    ...(m.cc?.length ? { cc: m.cc.join(', ') } : {}),
+    ...(m.responderA ? { replyTo: m.responderA } : {}),
+    subject: m.asunto,
+    text: m.texto,
+    html: m.html,
+  })
 }
 
 const SELECT_PENDIENTES = `

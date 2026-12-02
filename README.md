@@ -260,6 +260,23 @@ Si el feed no se puede leer, avisa **una vez** cuando ya lleva
 siga así. Cuando vuelve a andar, avisa que se recuperó. Una falla corta no
 genera ningún mail.
 
+## Aviso de venta
+
+Cuando se vende una unidad, la transferencia viene con un mail a
+administración para que la facturen. Sale al cargar el trámite (una casilla
+en el alta) y también después, desde el trámite, con «Avisar la venta» —
+sirve para reenviarlo o para cuando el precio todavía no estaba.
+
+Todos los datos son opcionales: a quién se vendió, a nombre de quién se
+factura, el Nº de productor del ERP, el importe final en dólares o pesos, el
+tipo de cambio y una nota al pie. Lo que no se completa no sale en el mail.
+
+Los destinatarios se eligen con casillas en cada envío, ya tildados con los
+de siempre (`VENTA_AVISO_PARA` / `VENTA_AVISO_CC`). El servidor **solo acepta
+direcciones de esa lista**: la app no sirve para mandar mail a cualquier
+lado. Sale del remitente de siempre (`SMTP_FROM`) y lleva `Reply-To` de quien
+lo manda, así las respuestas no caen en el buzón del relay.
+
 ## Documentos guardados
 
 Quedan en la base (tabla `documentos`, entran en el backup), con fecha y
@@ -337,6 +354,7 @@ Todas en el `.env` al lado del compose. Ver `.env.example`.
 | `DNRPA_EMAIL`, `DNRPA_TELEFONO` | no | Contacto que el bot carga en la Transferencia Digital (por defecto jreale@rivara.com.ar · 2346472000) |
 | `SMTP_HABILITADO`, `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | no | Correo de los avisos. Por defecto el relay interno (`notificador:25`), sin usuario ni clave. Se prueba desde Usuarios → «Probar aviso por mail» |
 | `AVISO_TRANSFERENCIA_PARA` | no | A quién va el aviso (por defecto jreale@rivara.com.ar) |
+| `VENTA_AVISO_PARA`, `VENTA_AVISO_CC` | no | A quiénes propone el aviso de venta, en formato `Nombre <mail>` separados por coma. Es además la única lista a la que se puede mandar |
 | `RECORDATORIO_DIAS` | no | Días sin movimiento antes de recordar un trámite abierto, y entre un recordatorio y el siguiente (7) |
 | `APP_URL` | no | Dirección de la app, para el enlace de los mails |
 | `CHROMIUM_PATH` | no | Chromium para bajar el título digital (la imagen ya lo trae en `/usr/bin/chromium`) |

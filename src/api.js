@@ -124,3 +124,6 @@ export async function adjuntar(id, archivo) {
   return cuerpo
 }
 export const borrarDocumento = (id) => pedir(`/documentos/${id}`, { method: 'DELETE' })
+
+// Aviso de venta de una transferencia (a administración, para que facturen).
+export const avisoVenta = (id, datos) => pedir(`/tramites/${id}/aviso-venta`, json('POST', datos))

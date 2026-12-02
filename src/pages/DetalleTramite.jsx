@@ -5,6 +5,7 @@ import Dnrpa from './Dnrpa.jsx'
 import Documentos from '../componentes/Documentos.jsx'
 import Persona from './Persona.jsx'
 import TituloDigital from './TituloDigital.jsx'
+import AvisoVenta, { VENTA_VACIA, destinatariosIniciales, mandarAvisoVenta } from '../componentes/AvisoVenta.jsx'
 import SiNo, { VOLUNTAD_DE_PAGO } from '../componentes/SiNo.jsx'
 import { resumenVehiculo } from '../componentes/DominioInput.jsx'
 import Modal from '../componentes/Modal.jsx'
@@ -29,6 +30,7 @@ const ACCIONES_EVENTO = {
   DDJJ: 'generó la DDJJ de extravío',
   TITULO: 'bajó el título digital',
   ADJUNTO: 'cambió los adjuntos',
+  VENTA: 'avisó la venta',
 }
 
 export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorrado, onCerrar, onVehiculo, onDdjj, onAnexo08d }) {
@@ -44,6 +46,13 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
   const [confirmarBorrar, setConfirmarBorrar] = useState(false)
   const [parte, setParte] = useState(null) // 'comprador' | 'vendedor'
   const [dnrpaAbierto, setDnrpaAbierto] = useState(false)
+  // Aviso de venta: el formulario se abre a pedido (ya se mandó, o se carga
+  // el trámite sin los datos de la venta y se avisa después).
+  const [ventaAbierta, setVentaAbierta] = useState(false)
+  const [venta, setVenta] = useState(VENTA_VACIA)
+  const [elegidos, setElegidos] = useState(() => destinatariosIniciales(catalogo))
+  const [avisoVenta, setAvisoVenta] = useState(null) // { ok, texto }
+  const [mandando, setMandando] = useState(false)
 
   const cargar = useCallback(async () => {
     try {
@@ -295,6 +304,61 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                       onCambio={(v) => hacer(() => api.editarTramite(t.id, { transferencia: { [k]: v } }))} />
               ))}
             </div>
+          </section>
+        )}
+
+        {/* ---- Aviso de venta a administración ---- */}
+        {def?.vendedor && puedeCargarComprador && (
+          <section className="detalle-bloque">
+            <div className="fila-acciones">
+              <h4 className="rv-eyebrow">Aviso de venta</h4>
+              <button type="button" className={`boton boton-chico ${t.transferencia?.venta?.avisadoEn ? 'boton-suave' : ''}`}
+                      onClick={() => {
+                        // Si ya se mandó, se arranca de lo último que salió.
+                        if (!ventaAbierta && t.transferencia?.venta) {
+                          const { avisadoEn, para, cc, ...datos } = t.transferencia.venta
+                          setVenta({ ...VENTA_VACIA, ...datos })
+                          if (para?.length) setElegidos({ para, cc: cc || [] })
+                        }
+                        setVentaAbierta((x) => !x)
+                      }}>
+                <Icono clave="enlace" tamano={16} /> {t.transferencia?.venta?.avisadoEn ? 'Volver a avisar' : 'Avisar la venta'}
+              </button>
+            </div>
+            {t.transferencia?.venta?.avisadoEn ? (
+              <p className="apagado">
+                Avisado el {fechaHora(t.transferencia.venta.avisadoEn)} a {(t.transferencia.venta.para || []).length + (t.transferencia.venta.cc || []).length} personas
+                {t.transferencia.venta.vendidoA && ` · vendido a ${t.transferencia.venta.vendidoA}`}
+              </p>
+            ) : (
+              <p className="apagado">Le avisa a administración que se vendió la unidad, para que la facturen.</p>
+            )}
+            {avisoVenta && <p className={`nota ${avisoVenta.ok ? 'ok' : 'error'}`} role="status">{avisoVenta.texto}</p>}
+            {ventaAbierta && (
+              <form className="forma" onSubmit={async (e) => {
+                e.preventDefault()
+                setAvisoVenta(null)
+                setMandando(true)
+                try {
+                  const texto = await mandarAvisoVenta(t.id, venta, elegidos)
+                  setAvisoVenta({ ok: true, texto })
+                  setVentaAbierta(false)
+                  await cargar()
+                } catch (err) {
+                  setAvisoVenta({ ok: false, texto: err.message })
+                } finally {
+                  setMandando(false)
+                }
+              }}>
+                <AvisoVenta catalogo={catalogo} venta={venta} onVenta={setVenta} elegidos={elegidos} onElegidos={setElegidos} />
+                <div className="forma-acciones">
+                  <button type="submit" className="boton boton-chico" disabled={mandando || !elegidos.para?.length}>
+                    {mandando ? 'Mandando…' : 'Mandar el aviso'}
+                  </button>
+                  <button type="button" className="boton boton-suave boton-chico" onClick={() => setVentaAbierta(false)}>Cancelar</button>
+                </div>
+              </form>
+            )}
           </section>
         )}
 

@@ -1096,3 +1096,11 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .normativa-cabeza strong { font-size: 15px; line-height: 1.35; }
 .normativa-resumen { font-size: 13.5px; color: var(--rv-texto-2); line-height: 1.45; overflow-wrap: anywhere; }
 .normativa-pie { margin-top: 14px; font-size: 12.5px; }
+
+/* ---- Aviso de venta ---- */
+.aviso-venta { display: flex; flex-direction: column; gap: 12px; }
+.venta-grupo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.venta-grupo-titulo { min-width: 64px; font-size: 12.5px; font-weight: 700; color: var(--rv-texto-3); }
+.venta-destinatarios { display: flex; flex-wrap: wrap; gap: 4px 16px; flex: 1; min-width: 0; }
+.venta-destinatarios .check { font-size: 13.5px; }
+.ayuda-campo.falta { color: var(--rv-bordo); font-weight: 600; }

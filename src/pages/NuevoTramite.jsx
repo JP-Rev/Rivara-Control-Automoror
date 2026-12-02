@@ -5,6 +5,7 @@ import { EstadoChip } from '../componentes/Estado.jsx'
 import Modal from '../componentes/Modal.jsx'
 import Selector from '../componentes/Selector.jsx'
 import SiNo, { VOLUNTAD_DE_PAGO } from '../componentes/SiNo.jsx'
+import AvisoVenta, { VENTA_VACIA, destinatariosIniciales, mandarAvisoVenta } from '../componentes/AvisoVenta.jsx'
 
 // Alta de un tramite. Lo minimo es el dominio y que hay que hacer: el resto
 // lo completa quien lo gestiona. Los dos campos se buscan escribiendo: el
@@ -18,6 +19,10 @@ export default function NuevoTramite({ catalogo, vehiculos, tramites = [], domin
   const [observaciones, setObservaciones] = useState('')
   // Transferencias: voluntad de pago (Disp. 142/2024), sale en el Anexo 08 D.
   const [pago, setPago] = useState({ sellos: '', patentes: '', infracciones: '' })
+  // Transferencias: avisarle a administracion que se vendio, para facturar.
+  const [avisar, setAvisar] = useState(false)
+  const [venta, setVenta] = useState(VENTA_VACIA)
+  const [elegidos, setElegidos] = useState(() => destinatariosIniciales(catalogo))
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
 
@@ -40,7 +45,17 @@ export default function NuevoTramite({ catalogo, vehiculos, tramites = [], domin
         dominio, tipo, motivo: def?.motivo ? motivo : '', observaciones,
         ...(def?.anexo08d ? { transferencia: pago } : {}),
       })
-      onCreado(tramite)
+      // El trámite ya quedó cargado: si el mail falla, se avisa pero no se
+      // pierde la carga (se puede reintentar desde el trámite).
+      let aviso = ''
+      if (avisar && def?.vendedor) {
+        try {
+          aviso = await mandarAvisoVenta(tramite.id, venta, elegidos)
+        } catch (err) {
+          aviso = `El trámite quedó cargado, pero no se pudo mandar el aviso de venta: ${err.message}`
+        }
+      }
+      onCreado(tramite, aviso)
     } catch (err) {
       setError(err.message)
       setEnviando(false)
@@ -109,11 +124,24 @@ export default function NuevoTramite({ catalogo, vehiculos, tramites = [], domin
           </fieldset>
         )}
 
+        {def?.vendedor && (
+          <fieldset className="opciones">
+            <legend>Avisar la venta <span className="apagado">(a administración, para que la facturen)</span></legend>
+            <label className="check">
+              <input type="checkbox" checked={avisar} onChange={(e) => setAvisar(e.target.checked)} />
+              Mandar el mail al cargar el trámite
+            </label>
+            {avisar && (
+              <AvisoVenta catalogo={catalogo} venta={venta} onVenta={setVenta} elegidos={elegidos} onElegidos={setElegidos} />
+            )}
+          </fieldset>
+        )}
+
         {error && <p className="error" role="alert">{error}</p>}
 
         <div className="forma-acciones">
           <button type="submit" className="boton" disabled={enviando || !listo}>
-            {enviando ? 'Cargando…' : 'Cargar trámite'}
+            {enviando ? 'Cargando…' : avisar && def?.vendedor ? 'Cargar y avisar la venta' : 'Cargar trámite'}
           </button>
           <button type="button" className="boton boton-suave" onClick={onCerrar}>Cancelar</button>
         </div>
