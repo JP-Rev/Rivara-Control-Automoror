@@ -116,12 +116,14 @@ export function armarAvisoVenta(t, v = {}) {
   return armarMensaje({
     asunto: `Venta ${cosa} ${t.dominio}`,
     titulo: `Venta ${cosa} ${t.dominio}`,
-    intro: `Buenas, les molesto para ir facturando ${v.vendidoA ? `esta unidad que se vendió a ${v.vendidoA}` : 'esta unidad'}.`,
+    // "unidad" y no el tipo: sirve para cualquiera (el camion, la camioneta)
+    // sin tener que acertarle al genero, y el tipo ya esta en el asunto.
+    intro: `Se informa la venta de la unidad ${t.dominio}${v.vendidoA ? ` a ${v.vendidoA}` : ''}, para su facturación.`,
     datos: [
       ['Dominio', t.dominio],
       ['Unidad', [t.vehiculo?.marca, t.vehiculo?.modelo].filter(Boolean).join(' ')],
-      ['Vendido a', v.vendidoA],
-      ['Facturado a', facturado],
+      ['Comprador', v.vendidoA],
+      ['Facturar a nombre de', facturado],
       ['Importe final', plata],
       ['Tipo de cambio', v.tipoCambio],
     ],

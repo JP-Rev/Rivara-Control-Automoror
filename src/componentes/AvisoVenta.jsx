@@ -74,7 +74,7 @@ export default function AvisoVenta({ catalogo, venta, onVenta, elegidos, onElegi
       <label>
         <span>Nota <span className="apagado">(opcional, al pie del mail)</span></span>
         <textarea rows={2} maxLength={500} value={venta.nota}
-                  placeholder="Regi, te mantengo al tanto de la tramitación por tema seguro."
+                  placeholder="Se mantiene al tanto de la tramitación por el tema del seguro."
                   onChange={(e) => set('nota', e.target.value)} />
       </label>
 

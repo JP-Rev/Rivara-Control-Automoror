@@ -52,22 +52,22 @@ test('el aviso de venta, con el tono del mail que se mandaba a mano', () => {
   const m = armarAvisoVenta(TRAMITE, {
     vendidoA: 'Sosa', facturadoA: 'Ferro Delia', productor: '18811',
     moneda: 'USD', monto: '28600', tipoCambio: '1517',
-    nota: 'Regi, te mantengo al tanto de la tramitación por tema seguro.',
+    nota: 'Se mantiene al tanto de la tramitación por el tema del seguro.',
   })
   assert.equal(m.asunto, 'Venta Semirremolque AE550ZM')
-  assert.match(m.texto, /les molesto para ir facturando esta unidad que se vendió a Sosa/)
-  assert.match(m.texto, /Facturado a: Ferro Delia \(Prod 18811\)/)
+  assert.match(m.texto, /Se informa la venta de la unidad AE550ZM a Sosa, para su facturación\./)
+  assert.match(m.texto, /Facturar a nombre de: Ferro Delia \(Prod 18811\)/)
   assert.match(m.texto, /Importe final: US\$ 28\.600/)
   assert.match(m.texto, /Tipo de cambio: 1517/)
-  assert.match(m.texto, /Regi, te mantengo al tanto/)
+  assert.match(m.texto, /Se mantiene al tanto de la tramitación/)
   assert.match(m.html, /Venta Semirremolque AE550ZM/)
 })
 
 test('sin datos de venta sale igual, sin las filas vacías', () => {
   const m = armarAvisoVenta(TRAMITE, {})
   assert.equal(m.asunto, 'Venta Semirremolque AE550ZM')
-  assert.match(m.texto, /les molesto para ir facturando esta unidad\./)
-  assert.doesNotMatch(m.texto, /Vendido a|Importe|Tipo de cambio/)
+  assert.match(m.texto, /Se informa la venta de la unidad AE550ZM, para su facturación\./)
+  assert.doesNotMatch(m.texto, /Comprador|Importe|Tipo de cambio/)
   assert.match(m.texto, /Dominio: AE550ZM/)
 })
 
