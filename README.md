@@ -178,15 +178,21 @@ quedaba esperando hasta dos minutos y quien apretaba «Probar aviso por mail»
 no veía ni el error. El mensaje dice **contra qué servidor y puerto** falló,
 que suele ser el dato que falta cuando el `.env` quedó apuntando a otro lado.
 
-## Fecha de la transferencia y aviso por mail
+## El turno y el aviso por mail
 
-Al imprimir el **Anexo 08 D** se pregunta **qué día y a qué hora** es la
-transferencia: la DDJJ lleva esa fecha (no la de impresión) y queda guardada
-para reimprimirla igual. Media hora antes sale un mail a
-`AVISO_TRANSFERENCIA_PARA` con dominio, vendedor y comprador. Se manda una vez
-por turno (si se cambia la hora, se vuelve a avisar); si el servidor estaba
-apagado y el turno ya pasó, no se manda. La hora es la de Argentina,
-independiente de la zona del contenedor.
+Cada trámite tiene su **turno** en el Registro: el día y la hora a la que hay
+que estar. Se pide **al tomar el trámite** —en cualquier tipo, no solo
+transferencias— porque es lo que dispara el aviso: **media hora antes** sale
+un mail a `AVISO_TRANSFERENCIA_PARA` con el dominio, el trámite y el enlace
+para abrirlo.
+
+Se manda una vez por turno; si se corre el día o la hora («Cambiarlo», en
+Gestión), se vuelve a avisar. Si el servidor estaba apagado y el turno ya
+pasó, no se manda. La hora es la de Argentina, independiente de la zona del
+contenedor.
+
+En las transferencias, el día del turno es también el que lleva la DDJJ del
+Anexo 08 D: si se corrige ahí, se corrige el turno.
 
 ### Recordatorio de los trámites que no se mueven
 

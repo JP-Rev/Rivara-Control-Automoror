@@ -25,8 +25,8 @@ function valoresIniciales(t, catalogo) {
     lugar: de('lugar', catalogo.ddjj.lugar),
     // La fecha es la de la transferencia, no la de hoy: se pregunta (y se
     // recuerda para reimprimir igual).
-    fecha: t.transferencia?.fecha || de('fecha'),
-    hora: t.transferencia?.hora || de('hora'),
+    // El dia sale del turno; si se cambia acá, se corrige también el turno.
+    fecha: t.turno?.fecha || t.transferencia?.fecha || de('fecha'),
     registro: de('registro', catalogo.ddjj.registro),
     solicitud: t.transferencia?.solicitud08d || de('solicitud'),
     marca: de('marca', v?.marcaChasis || sugerido.marca),
@@ -57,7 +57,6 @@ export default function Anexo08d({ tramite, catalogo, usuario, onListo, onCerrar
     e.preventDefault()
     setError('')
     if (!f.fecha) return setError('Indicá qué día se hace la transferencia: la DDJJ lleva esa misma fecha.')
-    if (!f.hora) return setError('Indicá a qué hora es la transferencia: media hora antes llega el aviso por mail.')
     // La ventana se abre en el clic: si se abre despues del fetch, el
     // navegador la toma como popup no pedido y la bloquea.
     const ventana = window.open('', '_blank')
@@ -109,19 +108,8 @@ export default function Anexo08d({ tramite, catalogo, usuario, onListo, onCerrar
           <label className={!f.fecha ? 'dato-ddjj dato-ddjj--falta' : ''}>
             ¿Qué día se hace la transferencia?
             <input type="date" value={f.fecha} required onChange={(e) => set('fecha', e.target.value)} />
-            <small className="ayuda-campo">La DDJJ lleva esa misma fecha.</small>
+            <small className="ayuda-campo">La DDJJ lleva esa misma fecha, y es la del turno.</small>
           </label>
-          <label className={!f.hora ? 'dato-ddjj dato-ddjj--falta' : ''}>
-            ¿A qué hora?
-            <input type="time" value={f.hora} required onChange={(e) => set('hora', e.target.value)} />
-            <small className="ayuda-campo">
-              {catalogo.avisos?.habilitado
-                ? `Aviso por mail a ${catalogo.avisos.para.join(', ')} media hora antes.`
-                : 'Sin aviso por mail: falta configurar el SMTP del servidor.'}
-            </small>
-          </label>
-        </div>
-        <div className="forma-fila">
           {campo('lugar', 'Lugar')}
         </div>
         <div className="forma-fila">

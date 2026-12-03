@@ -400,6 +400,7 @@ function tramitePublico(t, vehiculos) {
     creadoEn: t.creado_en,
     actualizadoEn: t.actualizado_en,
     ultimoMovimiento: t.ultimo_movimiento || t.creado_en,
+    turno: t.turno_fecha ? { fecha: t.turno_fecha, hora: t.turno_hora, avisado: t.turno_avisado === `${t.turno_fecha} ${t.turno_hora}` } : null,
     notas: t.notas,
     ddjj: t.ddjj ? JSON.parse(t.ddjj) : null,
     comprador: t.comprador ? conDomicilioPartido(JSON.parse(t.comprador)) : null,
@@ -503,6 +504,19 @@ function limpiarTransferencia(c, previo = {}) {
     patentes: c?.patentes !== undefined ? siNo(c.patentes) : previo.patentes || '',
     infracciones: c?.infracciones !== undefined ? siNo(c.infracciones) : previo.infracciones || '',
   }
+}
+
+// Dia y hora del turno en el Registro. Los dos o ninguno: media fecha no
+// sirve para avisar.
+const FECHA = /^\d{4}-\d{2}-\d{2}$/
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
+function leerTurno(cuerpo) {
+  const fecha = String(cuerpo?.turnoFecha ?? '').trim()
+  const hora = String(cuerpo?.turnoHora ?? '').trim()
+  if (!fecha && !hora) return { vacio: true, fecha: '', hora: '' }
+  if (!FECHA.test(fecha)) return { error: 'Poné el día del turno' }
+  if (!HORA.test(hora)) return { error: 'Poné la hora del turno' }
+  return { fecha, hora }
 }
 
 const enFlota = (dominio) => Boolean(db.prepare('SELECT 1 FROM vehiculos WHERE dominio = ?').get(dominio))
@@ -639,10 +653,43 @@ api.post('/tramites/:id/tomar', requireGestor, (req, res) => {
     const quien = db.prepare('SELECT nombre, email FROM usuarios WHERE id = ?').get(t.gestor_id)
     return res.status(409).json({ error: `Ya lo tomó ${quien?.nombre || quien?.email || 'otra persona'}` })
   }
+  // Para tomarlo hay que saber cuándo es el turno: es lo que dispara el
+  // aviso por mail media hora antes. Si ya lo tenía, no se vuelve a pedir.
+  const turno = leerTurno(req.body)
+  if (turno.error) return res.status(400).json({ error: turno.error, faltaTurno: true })
+  if (turno.vacio && !t.turno_fecha) {
+    return res.status(400).json({ error: 'Antes de tomarlo, poné el día y la hora del turno', faltaTurno: true })
+  }
+  const fecha = turno.vacio ? t.turno_fecha : turno.fecha
+  const hora = turno.vacio ? t.turno_hora : turno.hora
+  const cambia = fecha !== t.turno_fecha || hora !== t.turno_hora
+
   db.transaction(() => {
-    db.prepare("UPDATE tramites SET gestor_id = ?, tomado_en = datetime('now'), actualizado_en = datetime('now') WHERE id = ?")
-      .run(req.usuario.id, t.id)
+    db.prepare(`UPDATE tramites SET gestor_id = ?, tomado_en = datetime('now'), turno_fecha = ?, turno_hora = ?,
+                turno_avisado = CASE WHEN ? THEN '' ELSE turno_avisado END, actualizado_en = datetime('now') WHERE id = ?`)
+      .run(req.usuario.id, fecha, hora, cambia ? 1 : 0, t.id)
     evento(t.id, req.usuario.id, 'TOMADO', { texto: t.gestor_id ? 'Lo reasignó a su nombre' : '' })
+    if (cambia) evento(t.id, req.usuario.id, 'TURNO', { texto: `Turno: ${fecha.split('-').reverse().join('/')} ${hora}` })
+  })()
+  res.json({ tramite: leerTramite(t.id), eventos: eventosDe(t.id) })
+})
+
+// Cambiar el turno de un trámite ya tomado (lo corrieron, o se cargó mal).
+api.post('/tramites/:id/turno', (req, res) => {
+  const t = cargarTramite(req, res)
+  if (!t) return
+  if (!puedeEditar(req.usuario, t)) return res.status(403).json({ error: 'Ya lo tomó quien gestiona: pedile el cambio con una nota' })
+  const turno = leerTurno(req.body)
+  if (turno.error) return res.status(400).json({ error: turno.error })
+  if (turno.vacio) return res.status(400).json({ error: 'Poné el día y la hora del turno' })
+  if (turno.fecha === t.turno_fecha && turno.hora === t.turno_hora) {
+    return res.json({ tramite: leerTramite(t.id), eventos: eventosDe(t.id) })
+  }
+  db.transaction(() => {
+    // Turno nuevo: se vuelve a avisar, aunque ya se hubiera avisado el viejo.
+    db.prepare("UPDATE tramites SET turno_fecha = ?, turno_hora = ?, turno_avisado = '', actualizado_en = datetime('now') WHERE id = ?")
+      .run(turno.fecha, turno.hora, t.id)
+    evento(t.id, req.usuario.id, 'TURNO', { texto: `Turno: ${turno.fecha.split('-').reverse().join('/')} ${turno.hora}` })
   })()
   res.json({ tramite: leerTramite(t.id), eventos: eventosDe(t.id) })
 })
@@ -1130,8 +1177,7 @@ api.post('/tramites/:id/anexo08d', async (req, res) => {
   const b = req.body || {}
   const datos = {
     lugar: texto(b.lugar, 60),
-    fecha: /^\d{4}-\d{2}-\d{2}$/.test(b.fecha || '') ? b.fecha : '',
-    hora: /^([01]\d|2[0-3]):[0-5]\d$/.test(b.hora || '') ? b.hora : '',
+    fecha: FECHA.test(b.fecha || '') ? b.fecha : '',
     registro: texto(b.registro, 90),
     solicitud: texto(b.solicitud, 40).toUpperCase(),
     dominio: t.dominio,
@@ -1142,7 +1188,8 @@ api.post('/tramites/:id/anexo08d', async (req, res) => {
     sellos: siNo(b.sellos), patentes: siNo(b.patentes), infracciones: siNo(b.infracciones),
   }
 
-  // Lleva la fecha de la transferencia, no la de impresion: se pregunta.
+  // Lleva la fecha de la transferencia, no la de impresion: viene del turno,
+  // y se puede corregir en el formulario.
   if (!datos.fecha) return res.status(400).json({ error: 'Indicá qué día se hace la transferencia: la DDJJ lleva esa misma fecha.' })
 
   db.transaction(() => {
@@ -1150,11 +1197,16 @@ api.post('/tramites/:id/anexo08d', async (req, res) => {
     const nuevo = {
       ...limpiarTransferencia({ solicitud08d: datos.solicitud, sellos: datos.sellos, patentes: datos.patentes, infracciones: datos.infracciones }, previo),
       fecha: datos.fecha,
-      hora: datos.hora,
       anexo: datos,
     }
     db.prepare("UPDATE tramites SET transferencia = ?, actualizado_en = datetime('now') WHERE id = ?").run(JSON.stringify(nuevo), t.id)
     evento(t.id, req.usuario.id, 'DDJJ', { texto: 'Generó el Anexo 08 D' })
+    // El día que dice la DDJJ es el día de la transferencia: si no es el del
+    // turno, manda este y se vuelve a avisar.
+    if (datos.fecha !== t.turno_fecha) {
+      db.prepare("UPDATE tramites SET turno_fecha = ?, turno_avisado = '' WHERE id = ?").run(datos.fecha, t.id)
+      evento(t.id, req.usuario.id, 'TURNO', { texto: `Turno: ${datos.fecha.split('-').reverse().join('/')}${t.turno_hora ? ` ${t.turno_hora}` : ''}` })
+    }
 
     // Igual que en la DDJJ de extravio: quien gestiona puede dejar los datos
     // del automotor en la flota. Solo lo completado; lo vacio no borra.

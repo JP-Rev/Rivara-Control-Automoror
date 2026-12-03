@@ -201,6 +201,12 @@ export function migrate() {
   // Cuando salio el ultimo mail de "este tramite sigue abierto". No es un
   // movimiento del tramite: no toca actualizado_en ni el seguimiento.
   if (!deTramites.has('recordado_en')) db.exec('ALTER TABLE tramites ADD COLUMN recordado_en TEXT')
+  // Turno en el Registro: el dia y la hora a la que hay que estar. Vale para
+  // cualquier tramite, no solo transferencias, y es lo que dispara el aviso
+  // por mail media hora antes. turno_avisado guarda que turno ya se aviso.
+  for (const col of ['turno_fecha', 'turno_hora', 'turno_avisado']) {
+    if (!deTramites.has(col)) db.exec(`ALTER TABLE tramites ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`)
+  }
 
   // PDFs que la app baja por su cuenta (el Titulo Digital). En la base y no
   // en archivos sueltos: asi entran en el backup de la base.
@@ -229,5 +235,19 @@ export function migrate() {
     db.exec(`UPDATE vehiculos SET marca_motor = marca_chasis
              WHERE marca_motor = '' AND marca_chasis <> '' AND categoria <> 'ACOPLADO'`)
     db.pragma('user_version = 1')
+  }
+  if (version < 2) {
+    // El turno de las transferencias vivia dentro del JSON de transferencia,
+    // puesto al imprimir el Anexo 08 D. Ahora es del tramite, para que valga
+    // en todos: se copia lo que ya estaba cargado.
+    const conTurno = db.prepare("SELECT id, transferencia FROM tramites WHERE transferencia IS NOT NULL AND turno_fecha = ''").all()
+    const poner = db.prepare('UPDATE tramites SET turno_fecha = ?, turno_hora = ?, turno_avisado = ? WHERE id = ?')
+    db.transaction(() => {
+      for (const t of conTurno) {
+        const tr = JSON.parse(t.transferencia || '{}')
+        if (tr.fecha) poner.run(tr.fecha, tr.hora || '', tr.avisado || '', t.id)
+      }
+    })()
+    db.pragma('user_version = 2')
   }
 }

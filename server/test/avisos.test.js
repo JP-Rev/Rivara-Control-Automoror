@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { avisosPendientes, instanteDe } from '../src/avisos.js'
 
-const fila = (tr) => ({ id: 1, dominio: 'AE229CF', transferencia: JSON.stringify(tr) })
+// El turno es del trámite, no del JSON de transferencia: vale para cualquier tipo.
+const fila = (t) => ({ id: 1, dominio: 'AE229CF', tipo: 'REPOSICION_PLACAS', turno_fecha: t.fecha, turno_hora: t.hora, turno_avisado: t.avisado || '' })
 
 test('la hora es la argentina, sin importar la zona del servidor', () => {
   assert.equal(instanteDe('2026-11-05', '10:30').toISOString(), '2026-11-05T13:30:00.000Z')

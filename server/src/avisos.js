@@ -75,12 +75,11 @@ export function estadoAvisos() {
 export const instanteDe = (fecha, hora) =>
   /^\d{4}-\d{2}-\d{2}$/.test(fecha || '') && /^\d{2}:\d{2}$/.test(hora || '') ? new Date(`${fecha}T${hora}:00-03:00`) : null
 
-/** Transferencias cuyo aviso toca ahora: entre 30 minutos antes y el turno. */
+/** Tramites cuyo aviso de turno toca ahora: entre 30 minutos antes y la hora. */
 export function avisosPendientes(filas, ahora = new Date()) {
   return filas.filter((t) => {
-    const tr = t.transferencia ? JSON.parse(t.transferencia) : null
-    const turno = instanteDe(tr?.fecha, tr?.hora)
-    if (!turno || tr.avisado === `${tr.fecha} ${tr.hora}`) return false
+    const turno = instanteDe(t.turno_fecha, t.turno_hora)
+    if (!turno || t.turno_avisado === `${t.turno_fecha} ${t.turno_hora}`) return false
     const falta = turno - ahora
     return falta > 0 && falta <= MINUTOS_ANTES * 60_000
   })
@@ -132,21 +131,24 @@ export function armarRecordatorio(t, ahora = new Date()) {
   })
 }
 
-function armarMail(t) {
-  const tr = JSON.parse(t.transferencia)
+export function armarMail(t) {
+  const tr = t.transferencia ? JSON.parse(t.transferencia) : null
   const vendedor = nombre(t.vendedor ? JSON.parse(t.vendedor) : null)
   const comprador = nombre(t.comprador ? JSON.parse(t.comprador) : null)
-  const fecha = tr.fecha.split('-').reverse().join('/')
+  const fecha = t.turno_fecha.split('-').reverse().join('/')
+  const tipo = tipoDe(t.tipo)?.nombre || t.tipo
   return armarMensaje({
-    asunto: `Transferencia ${t.dominio} a las ${tr.hora}`,
-    titulo: `Transferencia de ${t.dominio}`,
-    intro: `A las ${tr.hora} (${fecha}) es la transferencia de ${t.dominio}.`,
+    asunto: `${tipo} ${t.dominio} a las ${t.turno_hora}`,
+    titulo: `${tipo} de ${t.dominio}`,
+    intro: `A las ${t.turno_hora} (${fecha}) es el turno de ${tipo.toLowerCase()} de ${t.dominio}.`,
     datos: [
       ['Dominio', t.dominio],
+      ['Trámite', tipo],
       ['Vendedor', vendedor],
       ['Comprador', comprador],
-      ['Registro', tr.anexo?.registro],
-      ['Solicitud 08 D', tr.solicitud08d],
+      ['Registro', tr?.anexo?.registro],
+      ['Solicitud 08 D', tr?.solicitud08d],
+      ['Nº del Registro', t.nro_registro],
     ],
     boton: { texto: `Abrir el trámite #${t.id}`, url: urlTramite(t.id) },
   })
@@ -259,17 +261,14 @@ async function revisar() {
   const c = configMail()
   if (!c.habilitado || !c.desde || !c.para.length) return
   await revisarRecordatorios(c)
-  const filas = db.prepare("SELECT * FROM tramites WHERE tipo = 'TRANSFERENCIA' AND estado <> 'TERMINADO' AND transferencia IS NOT NULL").all()
+  const filas = db.prepare("SELECT * FROM tramites WHERE estado <> 'TERMINADO' AND turno_fecha <> ''").all()
   for (const t of avisosPendientes(filas)) {
     try {
       await enviarMail(armarMail(t), c)
-      // Se anota el turno avisado; se relee por si el tramite cambio mientras
-      // salia el mail.
-      const actual = JSON.parse(db.prepare('SELECT transferencia FROM tramites WHERE id = ?').get(t.id).transferencia || '{}')
-      const tr = JSON.parse(t.transferencia)
-      actual.avisado = `${tr.fecha} ${tr.hora}`
-      db.prepare('UPDATE tramites SET transferencia = ? WHERE id = ?').run(JSON.stringify(actual), t.id)
-      console.log(`Aviso de transferencia enviado: ${t.dominio} ${actual.avisado}`)
+      // Se anota que turno se aviso, para no repetirlo. Si despues cambian el
+      // dia o la hora, vuelve a avisar.
+      db.prepare('UPDATE tramites SET turno_avisado = ? WHERE id = ?').run(`${t.turno_fecha} ${t.turno_hora}`, t.id)
+      console.log(`Aviso de turno enviado: ${t.dominio} ${t.turno_fecha} ${t.turno_hora}`)
     } catch (e) {
       // Se reintenta en la vuelta siguiente, mientras no pase el turno.
       console.warn(`No se pudo mandar el aviso de ${t.dominio}: ${e.message}`)

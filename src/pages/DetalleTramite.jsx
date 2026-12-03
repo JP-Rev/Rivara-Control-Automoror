@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import * as api from '../api.js'
 import { EstadoChip } from '../componentes/Estado.jsx'
 import Dnrpa from './Dnrpa.jsx'
+import Turno from '../componentes/Turno.jsx'
 import Documentos from '../componentes/Documentos.jsx'
 import Persona from './Persona.jsx'
 import TituloDigital from './TituloDigital.jsx'
@@ -31,6 +32,7 @@ const ACCIONES_EVENTO = {
   TITULO: 'bajó el título digital',
   ADJUNTO: 'cambió los adjuntos',
   VENTA: 'avisó la venta',
+  TURNO: 'puso el turno',
 }
 
 export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorrado, onCerrar, onVehiculo, onDdjj, onAnexo08d }) {
@@ -53,6 +55,8 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
   const [elegidos, setElegidos] = useState(() => destinatariosIniciales(catalogo))
   const [avisoVenta, setAvisoVenta] = useState(null) // { ok, texto }
   const [mandando, setMandando] = useState(false)
+  // Pedir el turno: al tomarlo, o para corregirlo después.
+  const [turnoAbierto, setTurnoAbierto] = useState(null) // 'tomar' | 'cambiar'
 
   const cargar = useCallback(async () => {
     try {
@@ -409,7 +413,7 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
             <h4 className="rv-eyebrow">Gestión</h4>
             <div className="fila-acciones">
               {!t.gestor && (
-                <button type="button" className="boton" disabled={ocupado} onClick={() => hacer(() => api.tomar(t.id))}>
+                <button type="button" className="boton" disabled={ocupado} onClick={() => setTurnoAbierto('tomar')}>
                   Tomar el trámite
                 </button>
               )}
@@ -423,6 +427,15 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                 <button type="button" className="boton-texto" disabled={ocupado} onClick={() => hacer(() => api.soltar(t.id))}>Soltarlo</button>
               )}
             </div>
+            {t.turno && (
+              <p className="apagado">
+                Turno: <b>{fecha(t.turno.fecha + 'T12:00:00Z')} a las {t.turno.hora}</b>
+                {catalogo.avisos?.habilitado && (t.turno.avisado ? ' · aviso por mail enviado' : ' · aviso por mail media hora antes')}
+                {puedeEditar && (
+                  <> · <button type="button" className="link" onClick={() => setTurnoAbierto('cambiar')}>Cambiarlo</button></>
+                )}
+              </p>
+            )}
 
             <div className="pasos" role="group" aria-label="Estado del trámite">
               {catalogo.estados.map((e) => (
@@ -542,6 +555,18 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                    onGuardado={(r) => { setDatos(r); onCambio(r.tramite); setParte(null) }} />
         )}
         {dnrpaAbierto && <Dnrpa tramite={t} catalogo={catalogo} onCerrar={() => setDnrpaAbierto(false)} />}
+        {turnoAbierto && (
+          <Turno tramite={t} catalogo={catalogo}
+                 titulo={turnoAbierto === 'tomar' ? 'Tomar el trámite' : 'Cambiar el turno'}
+                 aceptar={turnoAbierto === 'tomar' ? 'Tomar el trámite' : 'Guardar el turno'}
+                 onCerrar={() => setTurnoAbierto(null)}
+                 onConfirmar={async (turno) => {
+                   const r = await (turnoAbierto === 'tomar' ? api.tomar(t.id, turno) : api.cambiarTurno(t.id, turno))
+                   setDatos(r)
+                   onCambio(r.tramite)
+                   setTurnoAbierto(null)
+                 }} />
+        )}
 
         {(puedeEditar || puedeBorrar) && !editando && (
           <footer className="detalle-pie">

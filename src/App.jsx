@@ -14,6 +14,7 @@ import Login from './pages/Login.jsx'
 import Normativa from './pages/Normativa.jsx'
 import NuevoTramite from './pages/NuevoTramite.jsx'
 import Password from './pages/Password.jsx'
+import Turno from './componentes/Turno.jsx'
 import Usuarios from './pages/Usuarios.jsx'
 import Vehiculo from './pages/Vehiculo.jsx'
 import './App.css'
@@ -84,6 +85,7 @@ function App() {
   // Ventanas: se pueden apilar (detalle -> DDJJ, detalle -> vehiculo).
   const [nuevo, setNuevo] = useState(null)        // { dominio }
   const [detalle, setDetalle] = useState(() => tramiteDeLaDireccion())    // id
+  const [tomando, setTomando] = useState(null)   // tramite al que se le pide el turno
   const [ddjj, setDdjj] = useState(null)          // tramite
   const [vehiculo, setVehiculo] = useState(null)  // objeto, o { nuevo: true, dominio? }
   const [leerDoc, setLeerDoc] = useState(null)    // { vehiculo? }
@@ -243,12 +245,14 @@ function App() {
     })
   }, [])
 
-  const tomarDesdeLista = async (id) => {
+  // Para tomarlo hay que decir cuándo es el turno: se pide antes.
+  const tomarDesdeLista = (id) => setTomando((tramites || []).find((t) => t.id === id) || null)
+
+  const confirmarTomar = async (turno) => {
     setOcupado(true)
     try {
-      actualizarTramite((await api.tomar(id)).tramite)
-    } catch (e) {
-      setError(e.message)
+      actualizarTramite((await api.tomar(tomando.id, turno)).tramite)
+      setTomando(null)
     } finally {
       setOcupado(false)
     }
@@ -460,6 +464,10 @@ function App() {
                         // el trámite quedó pero el mail no.
                         if (aviso) setAviso({ tipo: /no se pudo/i.test(aviso) ? 'error' : 'ok', texto: aviso })
                       }} />
+      )}
+      {tomando && catalogo && (
+        <Turno tramite={tomando} catalogo={catalogo} titulo="Tomar el trámite" aceptar="Tomar el trámite"
+               onConfirmar={confirmarTomar} onCerrar={() => setTomando(null)} />
       )}
       {detalle && catalogo && (
         <DetalleTramite key={`${detalle}-${versionDetalle}`} id={detalle} catalogo={catalogo} usuario={usuario}
