@@ -35,7 +35,7 @@ export default function Vehiculo({ vehiculo, catalogo, usuario, tramites, onGuar
   const nuevo = !vehiculo || vehiculo.nuevo
   const editable = usuario.esGestor
   const [f, setF] = useState(() => {
-    const base = { dominio: vehiculo?.nuevo ? vehiculo.dominio || '' : '', categoria: 'CAMIONETA', observaciones: '' }
+    const base = { dominio: vehiculo?.nuevo ? vehiculo.dominio || '' : '', categoria: 'CAMIONETA', observaciones: '', vendido: false }
     for (const [k] of [...PLANILLA, ...REGISTRALES]) base[k] = ''
     return vehiculo && !vehiculo.nuevo ? { ...base, ...Object.fromEntries(Object.entries(vehiculo).map(([k, v]) => [k, v ?? ''])) } : base
   })
@@ -61,7 +61,7 @@ export default function Vehiculo({ vehiculo, catalogo, usuario, tramites, onGuar
     setError('')
     setGuardando(true)
     try {
-      const datos = { categoria: f.categoria, observaciones: f.observaciones, ...extra }
+      const datos = { categoria: f.categoria, observaciones: f.observaciones, vendido: Boolean(f.vendido), ...extra }
       for (const [k] of [...PLANILLA, ...REGISTRALES]) datos[k] = f[k]
       const { vehiculo: v } = nuevo ? await api.crearVehiculo({ ...datos, dominio: f.dominio }) : await api.editarVehiculo(vehiculo.id, datos)
       onGuardado(v)
@@ -103,6 +103,24 @@ export default function Vehiculo({ vehiculo, catalogo, usuario, tramites, onGuar
             {catalogo.categorias.find((c) => c.clave === vehiculo.categoria)?.nombre} · {vehiculo.origen}
             {vehiculo.fuente && !vehiculo.enPlanilla && <span className="falta"> · Ya no figura en la planilla</span>}
           </p>
+        )}
+
+        {/* Vendido: se marca a mano, o lo marca una transferencia cargada. */}
+        {!nuevo && (
+          <div className="vendido-caja">
+            <label className="check">
+              <input type="checkbox" checked={Boolean(f.vendido)} disabled={!editable || vehiculo.transferencias > 0}
+                     onChange={(e) => set('vendido', e.target.checked)} />
+              Vendido
+            </label>
+            <small className="apagado">
+              {vehiculo.transferencias > 0
+                ? `Tiene ${vehiculo.transferencias === 1 ? 'una transferencia cargada' : `${vehiculo.transferencias} transferencias cargadas`}: se da por vendido solo.`
+                : f.vendido
+                  ? `Marcado a mano${vehiculo.vendidoEn ? ` el ${vehiculo.vendidoEn.split('-').reverse().join('/')}` : ''}.`
+                  : 'Marcalo si se vendió y todavía no se cargó la transferencia.'}
+            </small>
+          </div>
         )}
 
         <fieldset className="opciones">

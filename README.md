@@ -105,6 +105,18 @@ siempre es la misma; los acoplados no tienen motor): al sincronizar, al leer
 una cédula o un título que no la trae, y en la ficha al elegir la marca de
 chasis. Nunca pisa una marca de motor ya cargada.
 
+### Vendidos
+
+En el listado de la flota, un dominio vendido lleva el cartel **Vendido**.
+Se da por vendido de dos maneras: porque tiene una **transferencia** cargada
+(sale solo, en cualquier estado del trámite) o porque se **marcó a mano** en
+su ficha, para cuando se vendió y la transferencia todavía no se cargó. En la
+ficha se ve cuál de las dos es; si hay transferencia, la casilla queda fija
+porque no tiene sentido desmarcarla.
+
+«Vendidos» es también un filtro, y se puede buscar escribiendo `vendido`. La
+marca a mano no es un dato de planilla: la lectura de la red no la toca.
+
 ## DDJJ de extravío
 
 Para reposición de placas y duplicados de título o cédula **por extravío**,

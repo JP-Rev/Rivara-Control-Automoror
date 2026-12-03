@@ -188,7 +188,10 @@ export function migrate() {
   // NOT EXISTS no las suma a una base que ya existe. ALTER ... ADD COLUMN no
   // toca los datos que ya estan.
   const columnas = new Set(db.prepare('PRAGMA table_info(vehiculos)').all().map((c) => c.name))
-  for (const [col, def] of [['nro_titulo', "TEXT NOT NULL DEFAULT ''"], ['nro_cedula', "TEXT NOT NULL DEFAULT ''"]]) {
+  // Vendido: se marca a mano. Un dominio con una transferencia se da por
+  // vendido solo, sin necesidad de marcarlo (ver vehiculoPublico).
+  for (const [col, def] of [['nro_titulo', "TEXT NOT NULL DEFAULT ''"], ['nro_cedula', "TEXT NOT NULL DEFAULT ''"],
+    ['vendido', 'INTEGER NOT NULL DEFAULT 0'], ['vendido_en', "TEXT NOT NULL DEFAULT ''"]]) {
     if (!columnas.has(col)) db.exec(`ALTER TABLE vehiculos ADD COLUMN ${col} ${def}`)
   }
   const deTramites = new Set(db.prepare('PRAGMA table_info(tramites)').all().map((c) => c.name))

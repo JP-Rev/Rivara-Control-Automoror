@@ -4,7 +4,7 @@ import { haceCuanto } from '../formato.js'
 import { ordenar, useFiltrado, useRecordado } from '../filtros.js'
 import { Icono } from '../iconos.jsx'
 
-const INICIAL = { q: '', categoria: '', faltan: false, fuera: false, abiertos: false }
+const INICIAL = { q: '', categoria: '', faltan: false, fuera: false, abiertos: false, vendidos: false }
 
 const ORDENES = {
   unidad: (v) => [v.categoria === 'ACOPLADO' ? 'CAMION' : v.categoria, v.unidad.padStart(5, '0'), v.rol === 'Tractor' ? 0 : 1].join('|'),
@@ -113,6 +113,7 @@ export default function Flota({ vehiculos, sincronizacion, catalogo, usuario, on
         chasis: (v) => v.nroChasis,
         motor: (v) => v.nroMotor,
         uso: (v) => v.uso,
+        vendido: (v) => (v.vendido ? 'vendido si' : 'no'),
       },
       compactos: ['dominio', 'patente', 'chasis', 'motor'],
     },
@@ -121,6 +122,7 @@ export default function Flota({ vehiculos, sincronizacion, catalogo, usuario, on
       faltan: (v) => v.faltan.length > 0,
       fuera: (v) => !v.enPlanilla,
       abiertos: (v) => v.tramitesAbiertos > 0,
+      vendidos: (v) => v.vendido,
     },
   }), [])
 
@@ -157,6 +159,7 @@ export default function Flota({ vehiculos, sincronizacion, catalogo, usuario, on
                 marcas={[
                   { clave: 'faltan', nombre: 'Faltan datos registrales', activa: filtro.faltan, conteo: conteos.faltan, aviso: true },
                   { clave: 'abiertos', nombre: 'Con trámites abiertos', activa: filtro.abiertos, conteo: conteos.abiertos },
+                  { clave: 'vendidos', nombre: 'Vendidos', activa: filtro.vendidos, conteo: conteos.vendidos },
                   { clave: 'fuera', nombre: 'Ya no figuran en la planilla', activa: filtro.fuera, conteo: conteos.fuera },
                 ]}
                 onCambio={(clave, si) => set({ [clave]: si })} />
@@ -199,6 +202,10 @@ export default function Flota({ vehiculos, sincronizacion, catalogo, usuario, on
                     <tr key={v.id} onClick={() => onAbrir(v)} className={v.enPlanilla || !v.fuente ? '' : 'fuera'}>
                       <td>
                         <button type="button" className="patente patente--boton" onClick={(e) => { e.stopPropagation(); onAbrir(v) }}>{v.dominio}</button>
+                        {v.vendido && (
+                          <span className="pastilla pastilla--vendido"
+                                title={v.transferencias > 0 ? 'Tiene una transferencia cargada' : 'Marcado como vendido'}>Vendido</span>
+                        )}
                         {v.tramitesAbiertos > 0 && <span className="pastilla">{v.tramitesAbiertos} abierto{v.tramitesAbiertos > 1 ? 's' : ''}</span>}
                       </td>
                       <td>

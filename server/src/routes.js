@@ -170,6 +170,19 @@ api.get('/catalogo', (_req, res) => {
 
 const faltantes = (v) => CAMPOS_REGISTRALES.filter((c) => !String(v[c.clave] || '').trim()).map((c) => c.clave)
 
+// Un vehiculo con lo que depende de sus tramites (si tiene transferencia,
+// cuantos estan abiertos): asi "vendido" sale igual en la lista y en la ficha.
+const SELECT_VEHICULO = `
+  SELECT v.*,
+         (SELECT COUNT(*) FROM tramites t WHERE t.dominio = v.dominio AND t.estado <> 'TERMINADO') AS abiertos,
+         (SELECT COUNT(*) FROM tramites t WHERE t.dominio = v.dominio AND t.tipo = 'TRANSFERENCIA') AS transferencias
+    FROM vehiculos v
+`
+const leerVehiculo = (id) => {
+  const v = db.prepare(`${SELECT_VEHICULO} WHERE v.id = ?`).get(id)
+  return v ? { ...vehiculoPublico(v), tramitesAbiertos: v.abiertos } : null
+}
+
 const vehiculoPublico = (v) => ({
   id: v.id,
   dominio: v.dominio,
@@ -195,6 +208,12 @@ const vehiculoPublico = (v) => ({
   nroTitulo: v.nro_titulo,
   nroCedula: v.nro_cedula,
   observaciones: v.observaciones,
+  // Vendido: marcado a mano, o porque tiene una transferencia. En el listado
+  // de la flota alcanza con `vendido`; los otros dos son para la ficha.
+  vendido: Boolean(v.vendido) || Number(v.transferencias || 0) > 0,
+  vendidoManual: Boolean(v.vendido),
+  vendidoEn: v.vendido_en || '',
+  transferencias: Number(v.transferencias || 0),
   fuente: v.fuente,
   origen: v.origen,
   enPlanilla: Boolean(v.en_planilla),
@@ -206,8 +225,7 @@ const vehiculoPublico = (v) => ({
 
 api.get('/vehiculos', (_req, res) => {
   const filas = db.prepare(`
-    SELECT v.*, (SELECT COUNT(*) FROM tramites t WHERE t.dominio = v.dominio AND t.estado <> 'TERMINADO') AS abiertos
-      FROM vehiculos v ORDER BY v.categoria, CAST(v.unidad AS INTEGER), v.unidad, v.dominio
+    ${SELECT_VEHICULO} ORDER BY v.categoria, CAST(v.unidad AS INTEGER), v.unidad, v.dominio
   `).all()
   res.json({
     vehiculos: filas.map((v) => ({ ...vehiculoPublico(v), tramitesAbiertos: v.abiertos })),
@@ -262,7 +280,7 @@ api.post('/vehiculos', requireGestor, (req, res) => {
   const cols = ['dominio', ...Object.keys(datos)]
   const info = db.prepare(`INSERT INTO vehiculos (${cols.join(', ')}) VALUES (${cols.map((c) => '@' + c).join(', ')})`)
     .run({ dominio, ...datos })
-  res.status(201).json({ vehiculo: vehiculoPublico(db.prepare('SELECT * FROM vehiculos WHERE id = ?').get(info.lastInsertRowid)) })
+  res.status(201).json({ vehiculo: leerVehiculo(info.lastInsertRowid) })
 })
 
 api.patch('/vehiculos/:id', requireGestor, (req, res) => {
@@ -288,10 +306,20 @@ api.patch('/vehiculos/:id', requireGestor, (req, res) => {
   const liberar = Array.isArray(req.body?.liberar) ? req.body.liberar : []
   for (const campo of liberar) manuales.delete(CAMPOS_VEHICULO[campo] || campo)
 
+  // Vendido: no es un dato de planilla, se marca a mano. Queda la fecha en
+  // que se marcó, que es lo que se muestra en la ficha.
+  if (req.body?.vendido !== undefined) {
+    const vendido = req.body.vendido ? 1 : 0
+    if (vendido !== (previo.vendido ? 1 : 0)) {
+      cambios.vendido = vendido
+      cambios.vendido_en = vendido ? new Date().toISOString().slice(0, 10) : ''
+    }
+  }
+
   const sets = Object.keys(cambios).map((c) => `${c} = @${c}`)
   db.prepare(`UPDATE vehiculos SET ${[...sets, 'manuales = @manuales', "actualizado_en = datetime('now')"].join(', ')} WHERE id = @id`)
     .run({ ...cambios, manuales: JSON.stringify([...manuales]), id: previo.id })
-  res.json({ vehiculo: vehiculoPublico(db.prepare('SELECT * FROM vehiculos WHERE id = ?').get(previo.id)) })
+  res.json({ vehiculo: leerVehiculo(previo.id) })
 })
 
 // Lee una cedula o un titulo (PDF o foto) y devuelve lo que entendio, junto
