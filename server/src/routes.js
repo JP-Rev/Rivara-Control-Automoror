@@ -22,7 +22,8 @@ import { armarZip } from './zip.js'
 import { obtenerNormativa } from './normativa.js'
 import { armarMensaje } from './mail-plantilla.js'
 import { CAMPOS_VENTA, armarAvisoVenta, destinatariosSugeridos, filtrarPermitidos } from './venta.js'
-import { nombrarAdjunto } from './nombre-archivo.js'
+import { nombrarAdjunto, revisarGuardado } from './nombre-archivo.js'
+import { CLASES } from './clasificar.js'
 import { datosCatCompletos, interpretarCat, limpiarDatosCat } from './cat.js'
 import { ErrorTitulo, descargarTitulo } from './titulo.js'
 import { enviarMail, estadoAvisos } from './avisos.js'
@@ -927,9 +928,9 @@ api.post('/tramites/:id/aviso-venta', async (req, res) => {
 // tramite y desde la ficha del vehiculo (todos los de ese dominio).
 const TIPOS_DOCUMENTO = { TITULO: 'Título digital', CAT: 'CAT', DDJJ: 'DDJJ de extravío', ANEXO_08D: 'Anexo 08 D', ADJUNTO: 'Adjunto' }
 
-function guardarDocumento(tramiteId, tipo, nombre, datos, usuarioId, mime = 'application/pdf') {
-  return db.prepare('INSERT INTO documentos (tramite_id, tipo, nombre, datos, usuario_id, mime) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(tramiteId, tipo, nombre, datos, usuarioId || null, mime).lastInsertRowid
+function guardarDocumento(tramiteId, tipo, nombre, datos, usuarioId, mime = 'application/pdf', clase = '') {
+  return db.prepare('INSERT INTO documentos (tramite_id, tipo, nombre, datos, usuario_id, mime, clase) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(tramiteId, tipo, nombre, datos, usuarioId || null, mime, clase).lastInsertRowid
 }
 
 // Lo que el navegador puede mostrar sin riesgo. Cualquier otra cosa (un
@@ -938,7 +939,7 @@ const MIME_EN_PANTALLA = new Set(['application/pdf', 'image/png', 'image/jpeg', 
 const nombreArchivo = (s) => String(s || '').replace(/[\\/\x00-\x1f"<>|:*?]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 150) || 'archivo'
 
 const SELECT_DOCUMENTO = `
-  SELECT d.id, d.tramite_id, d.tipo, d.nombre, d.mime, d.usuario_id, d.creado_en, length(d.datos) AS bytes,
+  SELECT d.id, d.tramite_id, d.tipo, d.nombre, d.mime, d.clase, d.usuario_id, d.creado_en, length(d.datos) AS bytes,
          t.dominio, t.tipo AS tramite_tipo, t.solicitante_id, u.nombre AS usuario_nombre, u.email AS usuario_email
     FROM documentos d
     JOIN tramites t ON t.id = d.tramite_id
@@ -950,7 +951,9 @@ const puedeBorrarDocumento = (u, d) => d.tipo === 'ADJUNTO' && (esGestor(u) || d
 
 const documentoPublico = (d, u) => ({
   id: d.id, tramite: d.tramite_id, tramiteTipo: d.tramite_tipo, dominio: d.dominio,
-  tipo: d.tipo, tipoNombre: TIPOS_DOCUMENTO[d.tipo] || d.tipo, nombre: d.nombre, mime: d.mime,
+  // Un adjunto que se reconocio muestra que es, no "Adjunto".
+  tipo: d.tipo, clase: (d.clase && CLASES[d.clase]) ? d.clase : '',
+  tipoNombre: (d.clase && CLASES[d.clase]) || TIPOS_DOCUMENTO[d.tipo] || d.tipo, nombre: d.nombre, mime: d.mime,
   enPantalla: MIME_EN_PANTALLA.has(d.mime),
   creadoEn: d.creado_en, bytes: d.bytes, usuario: d.usuario_nombre || d.usuario_email || '',
   puedeBorrar: puedeBorrarDocumento(u, d),
@@ -984,7 +987,7 @@ api.post('/tramites/:id/adjuntos', express.raw({ type: () => true, limit: '15mb'
   // sentido; si el archivo es un título o una cédula, se reconoce por su texto.
   const puesto = await nombrarAdjunto(req.body, { nombre, mime, dominio: t.dominio }).catch(() => ({ nombre }))
   db.transaction(() => {
-    guardarDocumento(t.id, 'ADJUNTO', puesto.nombre, req.body, req.usuario.id, mime)
+    guardarDocumento(t.id, 'ADJUNTO', puesto.nombre, req.body, req.usuario.id, mime, puesto.clase?.clase || '')
     evento(t.id, req.usuario.id, 'ADJUNTO', {
       texto: puesto.renombrado ? `Adjuntó «${nombre}», guardado como «${puesto.nombre}»` : `Adjuntó «${puesto.nombre}»`,
     })
@@ -1019,6 +1022,41 @@ api.get('/vehiculos/:id/documentos', (req, res) => {
 api.get('/documentos', (req, res) => {
   const docs = db.prepare(`${SELECT_DOCUMENTO} ORDER BY d.creado_en DESC, d.id DESC`).all()
   res.json({ documentos: docs.filter((d) => puedeVerDocumento(req.usuario, d)).map((d) => documentoPublico(d, req.usuario)) })
+})
+
+// Repasa los adjuntos ya guardados: los lee, ve de qué se tratan y los
+// renombra. Es para los que se subieron antes de que la app los reconociera.
+//
+// Leer cuesta (una foto pasa por OCR), así que trabaja por tandas: revisa
+// hasta que se le acaba el tiempo y dice cuántos quedan, para volver a
+// llamarlo. Solo toca adjuntos; lo que genera la app ya tiene su nombre.
+const SEGUNDOS_REVISION = 45
+
+api.post('/documentos/revisar', requireGestor, async (req, res) => {
+  const pendientes = db.prepare(`
+    SELECT d.id, d.nombre, d.mime, t.dominio
+      FROM documentos d JOIN tramites t ON t.id = d.tramite_id
+     WHERE d.tipo = 'ADJUNTO' AND d.clase = ''
+     ORDER BY d.id DESC
+  `).all()
+
+  const hasta = Date.now() + SEGUNDOS_REVISION * 1000
+  const cambiados = []
+  let revisados = 0
+  for (const d of pendientes) {
+    if (Date.now() > hasta) break
+    revisados++
+    const fila = db.prepare('SELECT datos FROM documentos WHERE id = ?').get(d.id)
+    if (!fila) continue
+    const nuevo = await revisarGuardado({ datos: fila.datos, nombre: d.nombre, mime: d.mime, dominio: d.dominio })
+    // «OTRO» es «ya lo miré y no lo reconocí»: así no se vuelve a leer.
+    db.prepare('UPDATE documentos SET nombre = ?, clase = ? WHERE id = ?')
+      .run(nuevo.nombre, nuevo.clase?.clase || 'OTRO', d.id)
+    if (nuevo.nombre !== d.nombre || nuevo.clase) {
+      cambiados.push({ id: d.id, antes: d.nombre, ahora: nuevo.nombre, que: nuevo.clase?.nombre || '' })
+    }
+  }
+  res.json({ revisados, cambiados, quedan: Math.max(0, pendientes.length - revisados) })
 })
 
 // Cambiarle el nombre a un adjunto: para los que ya estaban guardados con un

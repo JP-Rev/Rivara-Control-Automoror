@@ -428,7 +428,7 @@ function App() {
                        onLeerDocumento={() => setLeerDoc({})} onLeer={leerAhora} leyendo={leyendo} />
               )}
               {vista === 'documentos' && (
-                <Documentos catalogo={catalogo} onAbrirTramite={setDetalle} />
+                <Documentos catalogo={catalogo} usuario={usuario} onAbrirTramite={setDetalle} />
               )}
               {vista === 'normativa' && (
                 <Normativa datos={normativa} vistaAnterior={normativaAnterior} cargando={leyendoNormativa}

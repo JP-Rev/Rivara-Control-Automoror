@@ -44,15 +44,17 @@ test('un título con nombre de UUID se guarda como Titulo-DOMINIO.pdf', async ()
   })
   assert.equal(r.nombre, 'Titulo-AB123CD.pdf')
   assert.equal(r.renombrado, true)
-  assert.equal(r.reconocido, 'TITULO')
+  assert.equal(r.clase.clase, 'TITULO')
+  assert.equal(r.clase.nombre, 'Título automotor')
 })
 
-test('si el nombre ya dice algo, no se toca', async () => {
+test('si el nombre ya dice algo, no se toca (pero igual se reconoce qué es)', async () => {
   const r = await nombrarAdjunto(await tituloPdf(), {
     nombre: 'Titulo viejo de la unidad 12.pdf', mime: 'application/pdf', dominio: 'AB123CD',
   })
   assert.equal(r.nombre, 'Titulo viejo de la unidad 12.pdf')
   assert.equal(r.renombrado, false)
+  assert.equal(r.clase.clase, 'TITULO')
 })
 
 test('lo que no se reconoce queda con el dominio y la fecha', async () => {

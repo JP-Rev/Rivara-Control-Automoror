@@ -308,16 +308,34 @@ Se ven todos juntos en la sección **Documentos** del menú, con buscador (por
 dominio, nombre de archivo o tipo), filtro por tipo y orden. Desde ahí se
 abren, se bajan o se salta al trámite del que salieron.
 
-### El nombre de los adjuntos
+### De qué se trata cada adjunto, y cómo se llama
 
 Los archivos llegan con el nombre que les puso el celular o el escáner
 (`404e19ff-….pdf`, `IMG_20261130_101530.jpg`, `scan0001.pdf`): esos no dicen
-nada en una lista. Cuando el nombre no aporta, la app lo reemplaza
-(`server/src/nombre-archivo.js`): si el archivo es un **título** o una
-**cédula**, se reconoce por su texto y queda como `Titulo-AE229CF.pdf`; si no
-se reconoce, queda `Adjunto-AE229CF-2026-12-02.pdf`. Un nombre que sí dice
-algo («Boleto de compraventa.pdf») se respeta. Los adjuntos se pueden
-renombrar a mano desde Documentos.
+nada en una lista.
+
+La app **lee los primeros renglones** del documento y reconoce qué es
+(`server/src/clasificar.js`): título automotor, cédula, CAT, informe de
+dominio, solicitud 08, verificación, boleto de compraventa, libre deuda,
+DDJJ, baja, seguro, factura o DNI. Con eso le pone el nombre
+(`Titulo-AE229CF.pdf`, `CAT-AE229CF.pdf`) y lo muestra con su tipo en vez de
+«Adjunto», que es también por lo que se filtra.
+
+Gana **lo que aparece primero**, no la primera regla de la lista: un boleto
+que en una cláusula nombra «el título del automotor» sigue siendo un boleto,
+y una CAT no se confunde con un título aunque su encabezado diga «TÍTULO».
+Las palabras sueltas («título», «cédula», «DNI») solo valen en los primeros
+renglones. Lo que no se reconoce queda `Adjunto-AE229CF-2026-12-03.pdf`.
+
+Un nombre que sí dice algo («Boleto de compraventa.pdf») se respeta, pero el
+documento igual se lee para saber qué es. Los PDF se leen siempre, porque es
+rápido; las fotos solo cuando hay que ponerles nombre, porque pasan por OCR
+y tardan unos segundos.
+
+Para los que ya estaban guardados está **«Revisar nombres»**, en Documentos:
+los lee, los renombra y los etiqueta. Va por tandas de 45 segundos y dice
+cuántos quedan; lo que mira una vez no lo vuelve a leer. También se puede
+renombrar a mano cualquier adjunto.
 
 ## Título digital desde la CAT
 

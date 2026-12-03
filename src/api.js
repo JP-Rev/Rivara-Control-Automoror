@@ -133,3 +133,5 @@ export const avisoVenta = (id, datos) => pedir(`/tramites/${id}/aviso-venta`, js
 // Todos los documentos, para la pantalla que los junta y los filtra.
 export const documentos = () => pedir('/documentos')
 export const renombrarDocumento = (id, nombre) => pedir(`/documentos/${id}`, json('PATCH', { nombre }))
+// Repasa los adjuntos ya guardados: los lee y los renombra según de qué sean.
+export const revisarDocumentos = () => pedir('/documentos/revisar', { method: 'POST' })

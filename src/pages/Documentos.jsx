@@ -25,13 +25,15 @@ const ACCESORES = {
 
 const tamano = (b) => (b >= 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`)
 
-export default function Documentos({ catalogo, onAbrirTramite }) {
+export default function Documentos({ catalogo, usuario, onAbrirTramite }) {
   const [docs, setDocs] = useState(null)
   const [error, setError] = useState('')
   const [filtro, setFiltro] = useRecordado('automotor.filtroDocumentos', INICIAL)
   const [orden, setOrden] = useState({ campo: 'fecha', desc: true })
   const [renombrando, setRenombrando] = useState(null) // id
   const [nombreNuevo, setNombreNuevo] = useState('')
+  const [revisando, setRevisando] = useState(false)
+  const [revision, setRevision] = useState(null) // { ok, texto }
 
   const cargar = useCallback(async () => {
     try {
@@ -56,7 +58,9 @@ export default function Documentos({ catalogo, onAbrirTramite }) {
       },
       compactos: ['dominio', 'patente'],
     },
-    facetas: { tipo: (d) => d.tipo },
+    // Se filtra por lo que el documento ES: un adjunto reconocido como
+    // título va con los títulos, no con «Adjunto».
+    facetas: { tipo: (d) => d.clase || d.tipo },
   }), [catalogo])
 
   const { resultado, conteos, hayFiltros } = useFiltrado(docs || [], config, filtro)
@@ -66,9 +70,36 @@ export default function Documentos({ catalogo, onAbrirTramite }) {
   // Las opciones del filtro salen de lo que hay, con su nombre lindo.
   const tipos = useMemo(() => {
     const vistos = new Map()
-    for (const d of docs || []) if (!vistos.has(d.tipo)) vistos.set(d.tipo, d.tipoNombre)
+    for (const d of docs || []) {
+      const clave = d.clase || d.tipo
+      if (!vistos.has(clave)) vistos.set(clave, d.tipoNombre)
+    }
     return [...vistos].map(([clave, nombre]) => ({ clave, nombre }))
   }, [docs])
+
+  // Lee los adjuntos que todavía no se miraron y los renombra según de qué
+  // sean. Va por tandas: si quedan, se vuelve a tocar el botón.
+  async function revisar() {
+    setRevision(null)
+    setRevisando(true)
+    try {
+      const r = await api.revisarDocumentos()
+      await cargar()
+      const n = r.cambiados.length
+      setRevision({
+        ok: true,
+        texto: [
+          n ? `Se reconocieron ${n} de ${r.revisados}: ${r.cambiados.map((c) => `${c.ahora}${c.que ? ` (${c.que})` : ''}`).join(', ')}.`
+            : `Se revisaron ${r.revisados} y no se reconoció ninguno.`,
+          r.quedan ? `Quedan ${r.quedan} por revisar: tocá de nuevo.` : '',
+        ].filter(Boolean).join(' '),
+      })
+    } catch (e) {
+      setRevision({ ok: false, texto: e.message })
+    } finally {
+      setRevisando(false)
+    }
+  }
 
   async function renombrar(e, d) {
     e.preventDefault()
@@ -103,7 +134,15 @@ export default function Documentos({ catalogo, onAbrirTramite }) {
           <h2>Documentos</h2>
           <p>Todo lo que se generó o se adjuntó en los trámites, de toda la flota. Cada uno se abre o se baja.</p>
         </div>
+        {usuario?.esGestor && (
+          <button type="button" className="boton boton-suave boton-chico" disabled={revisando} onClick={revisar}
+                  title="Lee los adjuntos que todavía no se miraron y los renombra según de qué sean">
+            <Icono clave="refrescar" tamano={16} /> {revisando ? 'Revisando…' : 'Revisar nombres'}
+          </button>
+        )}
       </div>
+
+      {revision && <p className={`nota ${revision.ok ? 'ok' : 'error'}`} role="status">{revision.texto}</p>}
 
       <div className="filtros">
         <Buscador valor={filtro.q} onCambio={(q) => set({ q })} placeholder="Buscá por dominio, nombre del archivo, tipo…" />
@@ -137,7 +176,7 @@ export default function Documentos({ catalogo, onAbrirTramite }) {
                 </form>
               ) : (
                 <>
-                  <span className={`documento-tipo documento-tipo--${d.tipo.toLowerCase()}`}>{d.tipoNombre}</span>
+                  <span className={`documento-tipo documento-tipo--${(d.clase || d.tipo).toLowerCase()}`}>{d.tipoNombre}</span>
                   <span className="documento-dato">
                     <b className="patente">{d.dominio}</b>
                     <span className="documento-nombre" title={d.nombre}> · {d.nombre}</span>

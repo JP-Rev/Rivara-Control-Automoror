@@ -226,6 +226,9 @@ export function migrate() {
   if (!deDocumentos.has('usuario_id')) db.exec('ALTER TABLE documentos ADD COLUMN usuario_id TEXT REFERENCES usuarios(id) ON DELETE SET NULL')
   // Tipo de archivo: los adjuntos pueden ser fotos, planillas, Word...
   if (!deDocumentos.has('mime')) db.exec("ALTER TABLE documentos ADD COLUMN mime TEXT NOT NULL DEFAULT 'application/pdf'")
+  // De que se trata un adjunto (TITULO, CEDULA, CAT...), leido de su texto:
+  // asi la lista no dice "Adjunto" en un titulo.
+  if (!deDocumentos.has('clase')) db.exec("ALTER TABLE documentos ADD COLUMN clase TEXT NOT NULL DEFAULT ''")
 
   // Cambios de datos que se hacen una sola vez (PRAGMA user_version).
   const version = db.pragma('user_version', { simple: true })
