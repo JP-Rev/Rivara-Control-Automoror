@@ -21,7 +21,9 @@ import { CONTACTO_DNRPA, datosDnrpa } from './dnrpa.js'
 import { armarZip } from './zip.js'
 import { obtenerNormativa } from './normativa.js'
 import { armarMensaje } from './mail-plantilla.js'
-import { CAMPOS_VENTA, armarAvisoVenta, destinatariosSugeridos, filtrarPermitidos } from './venta.js'
+import { CAMPOS_VENTA, armarAvisoVenta } from './venta.js'
+import { destinatariosSugeridos, filtrarPermitidos } from './destinatarios.js'
+import { armarMailDocumentacion, revisarPeso } from './documentacion.js'
 import { nombrarAdjunto, revisarGuardado } from './nombre-archivo.js'
 import { CLASES } from './clasificar.js'
 import { datosCatCompletos, interpretarCat, limpiarDatosCat } from './cat.js'
@@ -901,6 +903,56 @@ api.post('/avisos/prueba', requireAdmin, async (_req, res) => {
     // donde no debe, y el mensaje solo no lo dice.
     res.status(502).json({ error: `No se pudo mandar por ${estado.servidor}: ${e.message}` })
   }
+})
+
+/* ----------------------- mandar la documentación ----------------------- */
+
+// Manda por mail los documentos de un trámite, adjuntos. Es para cuando el
+// trámite termina: la documentación queda igual guardada en el trámite y en
+// la ficha del dominio, el mail es una copia para quien la necesite.
+api.post('/tramites/:id/documentacion', async (req, res) => {
+  const t = cargarTramite(req, res)
+  if (!t) return
+  if (!esGestor(req.usuario) && t.solicitante_id !== req.usuario.id) {
+    return res.status(403).json({ error: 'La puede mandar quien gestiona o quien pidió el trámite' })
+  }
+  const estado = estadoAvisos()
+  if (!estado.habilitado) return res.status(400).json({ error: 'El correo está apagado: falta SMTP_HABILITADO=true y SMTP_FROM en el .env.' })
+
+  const para = filtrarPermitidos(req.body?.para)
+  const cc = filtrarPermitidos(req.body?.cc)
+  if (!para.length) return res.status(400).json({ error: 'Elegí al menos un destinatario' })
+
+  // Solo documentos de ESTE trámite, y solo los que la persona puede ver.
+  const pedidos = Array.isArray(req.body?.documentos) ? req.body.documentos.map(Number).filter(Number.isInteger) : []
+  if (!pedidos.length) return res.status(400).json({ error: 'Elegí al menos un documento' })
+  const docs = db.prepare(`${SELECT_DOCUMENTO.replace('length(d.datos) AS bytes', 'd.datos, length(d.datos) AS bytes')}
+                           WHERE d.tramite_id = ? AND d.id IN (${pedidos.map(() => '?').join(',')})`)
+    .all(t.id, ...pedidos)
+    .filter((d) => puedeVerDocumento(req.usuario, d))
+  if (!docs.length) return res.status(400).json({ error: 'No se encontraron esos documentos en el trámite' })
+
+  const pesado = revisarPeso(docs)
+  if (pesado) return res.status(400).json({ error: pesado })
+
+  const tramite = leerTramite(t.id)
+  const publicos = docs.map((d) => documentoPublico(d, req.usuario))
+  try {
+    await enviarMail({
+      ...armarMailDocumentacion(tramite, publicos, texto(req.body?.nota, 500)),
+      para: para.map((d) => d.mail),
+      cc: cc.map((d) => d.mail),
+      responderA: req.usuario.email,
+      adjuntos: docs.map((d) => ({ filename: d.nombre, content: d.datos, contentType: d.mime })),
+    })
+  } catch (e) {
+    return res.status(502).json({ error: `No se pudo mandar por ${estado.servidor}: ${e.message}` })
+  }
+
+  evento(t.id, req.usuario.id, 'DOCUMENTACION', {
+    texto: `Mandó la documentación (${publicos.map((d) => d.nombre).join(', ')}) a ${[...para, ...cc].map((d) => d.nombre).join(', ')}`,
+  })
+  res.json({ tramite: leerTramite(t.id), eventos: eventosDe(t.id), para: para.map((d) => d.nombre), cc: cc.map((d) => d.nombre) })
 })
 
 /* --------------------------- aviso de venta --------------------------- */

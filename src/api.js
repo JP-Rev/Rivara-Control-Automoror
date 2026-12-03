@@ -135,3 +135,5 @@ export const documentos = () => pedir('/documentos')
 export const renombrarDocumento = (id, nombre) => pedir(`/documentos/${id}`, json('PATCH', { nombre }))
 // Repasa los adjuntos ya guardados: los lee y los renombra según de qué sean.
 export const revisarDocumentos = () => pedir('/documentos/revisar', { method: 'POST' })
+// Manda por mail la documentación de un trámite, adjunta.
+export const mandarDocumentacion = (id, datos) => pedir(`/tramites/${id}/documentacion`, json('POST', datos))

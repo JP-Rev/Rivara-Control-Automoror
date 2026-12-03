@@ -3,6 +3,7 @@ import * as api from '../api.js'
 import { EstadoChip } from '../componentes/Estado.jsx'
 import Dnrpa from './Dnrpa.jsx'
 import Turno from '../componentes/Turno.jsx'
+import MandarDocumentacion from './MandarDocumentacion.jsx'
 import Documentos from '../componentes/Documentos.jsx'
 import Persona from './Persona.jsx'
 import TituloDigital from './TituloDigital.jsx'
@@ -33,6 +34,7 @@ const ACCIONES_EVENTO = {
   ADJUNTO: 'cambió los adjuntos',
   VENTA: 'avisó la venta',
   TURNO: 'puso el turno',
+  DOCUMENTACION: 'mandó la documentación',
 }
 
 export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorrado, onCerrar, onVehiculo, onDdjj, onAnexo08d }) {
@@ -57,6 +59,8 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
   const [mandando, setMandando] = useState(false)
   // Pedir el turno: al tomarlo, o para corregirlo después.
   const [turnoAbierto, setTurnoAbierto] = useState(null) // 'tomar' | 'cambiar'
+  const [docsAbierto, setDocsAbierto] = useState(false)
+  const [avisoDocs, setAvisoDocs] = useState('')
 
   const cargar = useCallback(async () => {
     try {
@@ -516,7 +520,17 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
         {/* ---- Documentos: los que guarda la app y los adjuntos (en cualquier
              estado, tambien terminado) ---- */}
         <section className="detalle-bloque">
-          <h4 className="rv-eyebrow">Documentos y adjuntos</h4>
+          <div className="fila-acciones">
+            <h4 className="rv-eyebrow">Documentos y adjuntos</h4>
+            {/* Terminado el trámite, lo normal es mandarle la documentación
+                a quien la necesite. */}
+            {puedeCargarComprador && t.estado === 'TERMINADO' && (
+              <button type="button" className="boton boton-chico" onClick={() => setDocsAbierto(true)}>
+                <Icono clave="enlace" tamano={16} /> Mandar la documentación
+              </button>
+            )}
+          </div>
+          {avisoDocs && <p className="nota ok" role="status">{avisoDocs}</p>}
           <Documentos key={`${t.id}-${eventos.length}`} cargar={() => api.documentosDeTramite(t.id)}
                       tramiteId={t.id} puedeAdjuntar={puedeCargarComprador}
                       onCambio={(r) => { setDatos(r); onCambio(r.tramite) }}
@@ -555,6 +569,16 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                    onGuardado={(r) => { setDatos(r); onCambio(r.tramite); setParte(null) }} />
         )}
         {dnrpaAbierto && <Dnrpa tramite={t} catalogo={catalogo} onCerrar={() => setDnrpaAbierto(false)} />}
+        {docsAbierto && (
+          <MandarDocumentacion tramite={t} catalogo={catalogo}
+                               onCerrar={() => setDocsAbierto(false)}
+                               onMandado={(r, texto) => {
+                                 setDatos(r)
+                                 onCambio(r.tramite)
+                                 setAvisoDocs(texto)
+                                 setDocsAbierto(false)
+                               }} />
+        )}
         {turnoAbierto && (
           <Turno tramite={t} catalogo={catalogo}
                  titulo={turnoAbierto === 'tomar' ? 'Tomar el trámite' : 'Cambiar el turno'}

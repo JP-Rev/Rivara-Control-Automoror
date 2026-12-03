@@ -202,6 +202,7 @@ function transportador(c) {
  * @param m  { asunto, texto, html } y, opcionalmente:
  *   para / cc      a quien va (por defecto, AVISO_TRANSFERENCIA_PARA)
  *   responderA     para que la respuesta no vuelva al buzon del relay
+ *   adjuntos       archivos: [{ filename, content }]
  */
 export async function enviarMail(m, c = configMail()) {
   const para = m.para?.length ? m.para : c.para
@@ -211,6 +212,8 @@ export async function enviarMail(m, c = configMail()) {
     to: para.join(', '),
     ...(m.cc?.length ? { cc: m.cc.join(', ') } : {}),
     ...(m.responderA ? { replyTo: m.responderA } : {}),
+    // [{ filename, content }] para mandar la documentacion de un tramite.
+    ...(m.adjuntos?.length ? { attachments: m.adjuntos } : {}),
     subject: m.asunto,
     text: m.texto,
     html: m.html,

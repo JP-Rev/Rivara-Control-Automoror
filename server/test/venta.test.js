@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { armarAvisoVenta, destinatariosSugeridos, filtrarPermitidos, importe, listaDeDestinatarios } from '../src/venta.js'
+import { armarAvisoVenta, importe } from '../src/venta.js'
+import { destinatariosSugeridos, filtrarPermitidos, listaDeDestinatarios } from '../src/destinatarios.js'
 
 test('lee la lista de destinatarios', () => {
   assert.deepEqual(listaDeDestinatarios('Regina Frascino <regina@rivara.com.ar>, suelto@rivara.com.ar'), [
