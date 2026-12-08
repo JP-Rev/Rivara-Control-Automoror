@@ -174,6 +174,8 @@ export function armarRecordatorio(t, ahora = new Date()) {
       ['Dominio', t.dominio],
       ['Trámite', tipo],
       ['Estado', estado],
+      // Si el Registro lo observo, el motivo es lo que hay que resolver.
+      ['Qué observó el Registro', t.estado === 'OBSERVADO' ? t.observado_motivo : ''],
       ['Nº del Registro', t.nro_registro],
       ['Lo pidió', t.solicitante],
       ['Lo gestiona', t.gestor],

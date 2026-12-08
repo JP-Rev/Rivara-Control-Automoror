@@ -421,6 +421,7 @@ function tramitePublico(t, vehiculos) {
     tipo: t.tipo,
     motivo: t.motivo,
     estado: t.estado,
+    observadoMotivo: t.observado_motivo || '',
     observaciones: t.observaciones,
     nroRegistro: t.nro_registro,
     solicitante: t.solicitante_id ? { id: t.solicitante_id, nombre: t.solicitante_nombre || t.solicitante_email } : null,
@@ -467,7 +468,9 @@ function eventosDe(id) {
     estadoHasta: e.estado_hasta,
     texto: e.texto,
     usuario: e.usuario_id ? (e.usuario_nombre || e.usuario_email) : 'Sistema',
+    usuarioId: e.usuario_id,
     creadoEn: e.creado_en,
+    editadoEn: e.editado_en || null,
   }))
 }
 
@@ -744,9 +747,16 @@ api.post('/tramites/:id/estado', requireGestor, (req, res) => {
   if (!claves(ESTADOS).includes(estado)) return res.status(400).json({ error: 'Estado desconocido' })
   const nota = textoLargo(req.body?.nota, 2000)
   const nroRegistro = req.body?.nroRegistro !== undefined ? texto(req.body.nroRegistro, 60) : t.nro_registro
+  // Observado sin motivo no sirve: lo primero que se pregunta es que observaron.
+  if (estado === 'OBSERVADO' && !nota && !t.observado_motivo) {
+    return res.status(400).json({ error: 'Escribí qué observó el Registro' })
+  }
   if (estado === t.estado && !nota && nroRegistro === t.nro_registro) {
     return res.json({ tramite: leerTramite(t.id), eventos: eventosDe(t.id) })
   }
+  // El motivo vive en el tramite para verlo de un vistazo; al salir de
+  // Observado se limpia, pero la nota queda en el seguimiento.
+  const motivo = estado === 'OBSERVADO' ? (nota || t.observado_motivo) : ''
 
   db.transaction(() => {
     // Mover un tramite que nadie tenia es tomarlo: no tiene sentido que quede
@@ -755,11 +765,12 @@ api.post('/tramites/:id/estado', requireGestor, (req, res) => {
     db.prepare(`
       UPDATE tramites SET estado = @estado, gestor_id = @gestor,
         tomado_en = COALESCE(tomado_en, datetime('now')),
-        presentado_en = CASE WHEN @estado IN ('PRESENTADO', 'EN_ESPERA', 'TERMINADO') THEN COALESCE(presentado_en, datetime('now')) ELSE presentado_en END,
+        presentado_en = CASE WHEN @estado IN ('PRESENTADO', 'EN_ESPERA', 'OBSERVADO', 'TERMINADO') THEN COALESCE(presentado_en, datetime('now')) ELSE presentado_en END,
         terminado_en = CASE WHEN @estado = 'TERMINADO' THEN COALESCE(terminado_en, datetime('now')) ELSE NULL END,
+        observado_motivo = @motivo,
         nro_registro = @nro, actualizado_en = datetime('now')
       WHERE id = @id
-    `).run({ estado, gestor, nro: nroRegistro, id: t.id })
+    `).run({ estado, gestor, nro: nroRegistro, motivo, id: t.id })
     if (!t.gestor_id) evento(t.id, req.usuario.id, 'TOMADO')
     if (estado !== t.estado) evento(t.id, req.usuario.id, 'ESTADO', { desde: t.estado, hasta: estado, texto: nota })
     else if (nota) evento(t.id, req.usuario.id, 'NOTA', { texto: nota })
@@ -776,6 +787,44 @@ api.post('/tramites/:id/notas', (req, res) => {
   evento(t.id, req.usuario.id, 'NOTA', { texto: nota })
   tocar(t.id)
   res.json({ tramite: leerTramite(t.id), eventos: eventosDe(t.id) })
+})
+
+// Una nota la corrige o la borra quien la escribio; un admin, cualquiera. El
+// resto del seguimiento (estados, adjuntos, DDJJ) no se toca: es el registro
+// de lo que paso.
+function cargarNota(req, res) {
+  const t = cargarTramite(req, res)
+  if (!t) return null
+  const e = db.prepare("SELECT * FROM tramite_eventos WHERE id = ? AND tramite_id = ? AND tipo = 'NOTA'")
+    .get(req.params.nota, t.id)
+  if (!e) {
+    res.status(404).json({ error: 'No existe esa nota' })
+    return null
+  }
+  if (e.usuario_id !== req.usuario.id && !req.usuario.es_admin) {
+    res.status(403).json({ error: 'La nota la escribió otra persona' })
+    return null
+  }
+  return { t, e }
+}
+
+api.patch('/tramites/:id/notas/:nota', (req, res) => {
+  const encontrado = cargarNota(req, res)
+  if (!encontrado) return
+  const nota = textoLargo(req.body?.texto, 2000)
+  if (!nota) return res.status(400).json({ error: 'Escribí la nota' })
+  db.prepare("UPDATE tramite_eventos SET texto = ?, editado_en = datetime('now') WHERE id = ?")
+    .run(nota, encontrado.e.id)
+  tocar(encontrado.t.id)
+  res.json({ tramite: leerTramite(encontrado.t.id), eventos: eventosDe(encontrado.t.id) })
+})
+
+api.delete('/tramites/:id/notas/:nota', (req, res) => {
+  const encontrado = cargarNota(req, res)
+  if (!encontrado) return
+  db.prepare('DELETE FROM tramite_eventos WHERE id = ?').run(encontrado.e.id)
+  tocar(encontrado.t.id)
+  res.json({ tramite: leerTramite(encontrado.t.id), eventos: eventosDe(encontrado.t.id) })
 })
 
 // DDJJ de extravio. Recibe lo que se ve en el formulario (que puede venir

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import * as api from '../api.js'
-import { EstadoChip } from '../componentes/Estado.jsx'
+import { EstadoChip, SelectorEstado } from '../componentes/Estado.jsx'
 import Dnrpa from './Dnrpa.jsx'
 import Turno from '../componentes/Turno.jsx'
 import MandarDocumentacion from './MandarDocumentacion.jsx'
@@ -42,6 +42,9 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
   const [error, setError] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [nota, setNota] = useState('')
+  // Nota que se esta corrigiendo: { id, texto }.
+  const [notaEditada, setNotaEditada] = useState(null)
+  const [notaBorrada, setNotaBorrada] = useState(null)
   const [pasarA, setPasarA] = useState('')
   const [notaEstado, setNotaEstado] = useState('')
   const [nroRegistro, setNroRegistro] = useState('')
@@ -115,10 +118,19 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
     setPasarA(clave)
     setNotaEstado('')
     setNroRegistro(t.nroRegistro || '')
+    // Se puede abrir desde el chip de la cabecera: que el formulario quede a
+    // la vista y no parezca que no pasó nada.
+    setTimeout(() => document.getElementById('forma-estado')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0)
   }
+
+  const observando = pasarA === 'OBSERVADO'
 
   const confirmarEstado = async (e) => {
     e.preventDefault()
+    if (observando && !notaEstado.trim() && !t.observadoMotivo) {
+      setError('Escribí qué observó el Registro')
+      return
+    }
     const r = await hacer(() => api.cambiarEstado(t.id, { estado: pasarA, nota: notaEstado, nroRegistro }))
     if (r) setPasarA('')
   }
@@ -139,6 +151,18 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
     if (!nota.trim()) return
     const r = await hacer(() => api.agregarNota(t.id, nota))
     if (r) setNota('')
+  }
+
+  const guardarNota = async (e) => {
+    e.preventDefault()
+    if (!notaEditada?.texto.trim()) return
+    const r = await hacer(() => api.editarNota(t.id, notaEditada.id, notaEditada.texto))
+    if (r) setNotaEditada(null)
+  }
+
+  const borrarNota = async (id) => {
+    const r = await hacer(() => api.borrarNota(t.id, id))
+    if (r) setNotaBorrada(null)
   }
 
   const borrar = async () => {
@@ -164,10 +188,19 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
               {t.nroRegistro && <> · Nº en el Registro: <b>{t.nroRegistro}</b></>}
             </p>
           </div>
-          <EstadoChip tramite={t} conDias />
+          {usuario.esGestor
+            ? <SelectorEstado tramite={t} estados={catalogo.estados} conDias deshabilitado={ocupado}
+                              onElegir={abrirEstado} />
+            : <EstadoChip tramite={t} conDias />}
         </header>
 
         {error && <p className="nota error" role="alert">{error}</p>}
+
+        {t.estado === 'OBSERVADO' && t.observadoMotivo && (
+          <p className="observado-aviso">
+            <b>El Registro lo observó:</b> {t.observadoMotivo}
+          </p>
+        )}
 
         {/* ---- Vehiculo ---- */}
         <section className="detalle-bloque">
@@ -457,7 +490,7 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
             </div>
 
             {pasarA && (
-              <form className="forma forma--caja" onSubmit={confirmarEstado}>
+              <form id="forma-estado" className="forma forma--caja" onSubmit={confirmarEstado}>
                 <p>
                   {pasarA === t.estado
                     ? <>Ya está <b>{nombreEstado(pasarA).toLowerCase()}</b>. Podés dejar una nota o el número del Registro.</>
@@ -471,8 +504,12 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                   </label>
                 )}
                 <label>
-                  <span>Nota <span className="apagado">(opcional: qué falta, qué pidió el Registro, cuándo retirar)</span></span>
-                  <textarea rows={2} value={notaEstado} onChange={(e) => setNotaEstado(e.target.value)} />
+                  {observando
+                    ? <span>Motivo de la observación <span className="apagado">(qué observó el Registro y qué hay que corregir)</span></span>
+                    : <span>Nota <span className="apagado">(opcional: qué falta, qué pidió el Registro, cuándo retirar)</span></span>}
+                  <textarea rows={2} value={notaEstado} required={observando && !t.observadoMotivo}
+                            placeholder={observando ? t.observadoMotivo || '' : ''}
+                            onChange={(e) => setNotaEstado(e.target.value)} />
                 </label>
                 <div className="forma-acciones forma-acciones--simple">
                   <button type="submit" className="boton" disabled={ocupado}>Confirmar</button>
@@ -552,7 +589,36 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                       : ACCIONES_EVENTO[e.tipo] || e.tipo.toLowerCase()}
                     <time className="apagado" title={fechaHora(e.creadoEn)}> · {haceCuanto(e.creadoEn)}</time>
                   </p>
-                  {e.texto && <p className="evento-texto">{e.texto}</p>}
+                  {e.texto && notaEditada?.id !== e.id && (
+                    <p className="evento-texto">
+                      {e.texto}
+                      {e.editadoEn && <span className="apagado" title={fechaHora(e.editadoEn)}> · editada</span>}
+                    </p>
+                  )}
+                  {e.tipo === 'NOTA' && (e.usuarioId === usuario.id || usuario.esAdmin) && notaEditada?.id !== e.id && (
+                    notaBorrada === e.id ? (
+                      <p className="evento-acciones" style={{ visibility: 'visible' }}>
+                        <span>¿Borrar esta nota?</span>
+                        <button type="button" className="link" disabled={ocupado} onClick={() => borrarNota(e.id)}>Sí, borrarla</button>
+                        <button type="button" className="link" onClick={() => setNotaBorrada(null)}>No</button>
+                      </p>
+                    ) : (
+                      <p className="evento-acciones">
+                        <button type="button" className="link" onClick={() => { setNotaBorrada(null); setNotaEditada({ id: e.id, texto: e.texto }) }}>Corregir</button>
+                        <button type="button" className="link" onClick={() => setNotaBorrada(e.id)}>Borrar</button>
+                      </p>
+                    )
+                  )}
+                  {notaEditada?.id === e.id && (
+                    <form className="nota-editar" onSubmit={guardarNota}>
+                      <textarea rows={2} value={notaEditada.texto} aria-label="Corregir la nota"
+                                onChange={(ev) => setNotaEditada((x) => ({ ...x, texto: ev.target.value }))} />
+                      <div className="forma-acciones forma-acciones--simple">
+                        <button type="submit" className="boton boton-chico" disabled={ocupado || !notaEditada.texto.trim()}>Guardar</button>
+                        <button type="button" className="boton boton-chico boton-suave" onClick={() => setNotaEditada(null)}>Cancelar</button>
+                      </div>
+                    </form>
+                  )}
                 </div>
               </li>
             ))}

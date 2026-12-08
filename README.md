@@ -22,13 +22,29 @@ un solo contenedor con el front, la API y SQLite.
 
 ### Estados
 
-`Solicitado` → `Presentado` → `En espera` → `Terminado`.
+`Solicitado` → `Presentado` → `En espera` → `Observado` → `Terminado`.
 
 Un trámite recién cargado está **Solicitado**; mientras nadie lo toma se ve
 como **Sin tomar**, y tomado, como **En preparación**. Mover un trámite que
-nadie tenía lo deja tomado por quien lo movió. Se puede volver atrás (por
-ejemplo, de Terminado a En espera si el Registro observó algo), y cada cambio
-queda en el seguimiento con quién y cuándo.
+nadie tenía lo deja tomado por quien lo movió. Se puede volver atrás, y cada
+cambio queda en el seguimiento con quién y cuándo.
+
+**Observado** es lo que el Registro devuelve con algo para corregir. Pide
+**motivo obligatorio** (qué observaron): se ve en bordo en la bandeja, arriba
+de la ficha y en el mail de recordatorio, hasta que el trámite pasa a otro
+estado. El trámite sigue abierto y sigue contando para los recordatorios.
+
+El estado se cambia de dos maneras: tocando el **chip del estado** arriba de
+la ficha, que despliega los estados disponibles, o con los botones de
+**Gestión**. Las dos abren el mismo formulario (nota, motivo si es Observado,
+y número del Registro).
+
+### Notas
+
+Cualquiera puede dejar notas en un trámite. Quien la escribió —o un
+administrador— puede **corregirla o borrarla** desde el seguimiento; una nota
+corregida queda marcada como «editada». El resto del seguimiento (estados,
+adjuntos, DDJJ, mails) no se toca: es el registro de lo que pasó.
 
 ### Filtros inteligentes
 

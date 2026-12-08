@@ -69,6 +69,20 @@ test('el mail dice qué trámite es y cuánto lleva', () => {
   assert.doesNotMatch(m.texto, /Lo gestiona/)
 })
 
+test('si el Registro lo observó, el recordatorio dice qué observó', () => {
+  const m = armarRecordatorio(tramite({
+    estado: 'OBSERVADO', gestor: 'Juan Pablo',
+    observado_motivo: 'Falta la firma certificada del titular',
+  }), AHORA)
+  assert.match(m.texto, /Estado: Observado/)
+  assert.match(m.texto, /Qué observó el Registro: Falta la firma certificada del titular/)
+})
+
+test('fuera de Observado no se arrastra el motivo viejo', () => {
+  const m = armarRecordatorio(tramite({ gestor: 'Juan Pablo', observado_motivo: 'Falta la firma' }), AHORA)
+  assert.doesNotMatch(m.texto, /observó el Registro/)
+})
+
 test('el recordatorio trae el atajo a ese trámite', (t) => {
   const antes = process.env.APP_URL
   t.after(() => { if (antes === undefined) delete process.env.APP_URL; else process.env.APP_URL = antes })

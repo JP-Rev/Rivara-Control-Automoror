@@ -615,7 +615,88 @@ code { font-size: 12px; padding: 1px 6px; border-radius: 6px; background: var(--
 .estado--presentado { background: var(--rv-tint); color: var(--rv-verde-osc); }
 .estado--en_espera { background: #FDF2E2; color: #7a4a06; }
 .estado--en_espera i { background: #e8830c; }
+/* Observado es lo que el Registro devolvio con algo para corregir: pide
+   accion, va en bordo lleno. */
+.estado--observado { background: var(--rv-bordo); color: #fff; }
 .estado--terminado { background: var(--rv-verde); color: #fff; }
+
+/* El chip del estado en la ficha abre la lista de estados al tocarlo. */
+.estado-elegir { position: relative; display: inline-block; }
+.estado-elegir > .estado {
+  border: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+.estado-elegir > .estado::after {
+  content: '';
+  width: 5px; height: 5px;
+  margin-left: 1px;
+  border-right: 1.6px solid currentColor;
+  border-bottom: 1.6px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  opacity: 0.8;
+}
+.estado-elegir > .estado:hover { filter: brightness(0.96); }
+.estado-elegir > .estado:disabled { cursor: default; }
+.estado-menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 190px;
+  margin: 0;
+  padding: 6px;
+  list-style: none;
+  background: var(--rv-papel, #fff);
+  border: 1px solid var(--rv-linea);
+  border-radius: var(--rv-r-sm);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+}
+.estado-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 9px;
+  border: 0;
+  border-radius: var(--rv-r-xs, 6px);
+  background: none;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  color: var(--rv-texto);
+  cursor: pointer;
+}
+.estado-menu button:hover { background: var(--rv-bg); }
+.estado-menu button[aria-current='true'] { font-weight: 700; }
+.estado-menu i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--rv-linea); }
+.estado-menu .mi--sin_tomar i, .estado-menu .mi--preparacion i { background: var(--rv-lima); }
+.estado-menu .mi--presentado i { background: var(--rv-verde-osc); }
+.estado-menu .mi--en_espera i { background: #e8830c; }
+.estado-menu .mi--observado i { background: var(--rv-bordo); }
+.estado-menu .mi--terminado i { background: var(--rv-verde); }
+
+/* Lo que observo el Registro, arriba de la ficha. */
+.observado-aviso {
+  display: flex;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 11px 13px;
+  border-left: 3px solid var(--rv-bordo);
+  border-radius: var(--rv-r-sm);
+  background: #FBEDED;
+  color: var(--rv-texto);
+  font-size: 14px;
+}
+
+/* Notas: los botones de corregir y borrar aparecen al pasar por encima. */
+.evento-acciones { display: flex; gap: 10px; margin-top: 2px; }
+.evento-acciones .link { font-size: 12.5px; }
+.evento .evento-acciones { visibility: hidden; }
+.evento:hover .evento-acciones, .evento:focus-within .evento-acciones { visibility: visible; }
+.nota-editar { display: grid; gap: 6px; margin-top: 4px; }
+.nota-editar textarea { width: 100%; }
+.nota-editar .forma-acciones--simple { margin: 0; }
 
 /* ---- Bandeja: filas en grilla ---- */
 

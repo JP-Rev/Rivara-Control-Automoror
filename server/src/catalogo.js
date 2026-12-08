@@ -48,10 +48,13 @@ export const MOTIVOS = [
 // SOLICITADO es el estado de entrada: lo cargo alguien y todavia no se
 // presento. Mientras nadie lo toma se muestra como "Sin tomar"; tomado, como
 // "En preparación".
+// OBSERVADO es lo que el Registro devuelve con algo para corregir: lleva
+// motivo obligatorio (que observaron) y el tramite sigue abierto.
 export const ESTADOS = [
   { clave: 'SOLICITADO', nombre: 'Solicitado' },
   { clave: 'PRESENTADO', nombre: 'Presentado' },
   { clave: 'EN_ESPERA', nombre: 'En espera' },
+  { clave: 'OBSERVADO', nombre: 'Observado', motivo: true },
   { clave: 'TERMINADO', nombre: 'Terminado' },
 ]
 

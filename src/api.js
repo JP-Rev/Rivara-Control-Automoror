@@ -40,6 +40,8 @@ export const cambiarTurno = (id, turno) => pedir(`/tramites/${id}/turno`, json('
 export const soltar = (id) => pedir(`/tramites/${id}/soltar`, { method: 'POST' })
 export const cambiarEstado = (id, datos) => pedir(`/tramites/${id}/estado`, json('POST', datos))
 export const agregarNota = (id, texto) => pedir(`/tramites/${id}/notas`, json('POST', { texto }))
+export const editarNota = (id, nota, texto) => pedir(`/tramites/${id}/notas/${nota}`, json('PATCH', { texto }))
+export const borrarNota = (id, nota) => pedir(`/tramites/${id}/notas/${nota}`, { method: 'DELETE' })
 
 // Devuelve el PDF como Blob. Va por POST porque lleva los datos que se
 // completaron en el formulario.

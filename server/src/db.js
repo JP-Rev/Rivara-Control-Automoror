@@ -101,8 +101,8 @@ export function migrate() {
       tipo           TEXT NOT NULL,
       -- Para reposicion y duplicados: EXTRAVIO, ROBO o DETERIORO.
       motivo         TEXT NOT NULL DEFAULT '',
-      -- SOLICITADO (sin tomar o en preparacion), PRESENTADO, EN_ESPERA o
-      -- TERMINADO.
+      -- SOLICITADO (sin tomar o en preparacion), PRESENTADO, EN_ESPERA,
+      -- OBSERVADO o TERMINADO.
       estado         TEXT NOT NULL DEFAULT 'SOLICITADO',
       observaciones  TEXT NOT NULL DEFAULT '',
       -- Numero de tramite o de control que da el Registro al presentar.
@@ -140,7 +140,10 @@ export function migrate() {
       estado_desde TEXT,
       estado_hasta TEXT,
       texto       TEXT NOT NULL DEFAULT '',
-      creado_en   TEXT NOT NULL DEFAULT (datetime('now'))
+      creado_en   TEXT NOT NULL DEFAULT (datetime('now')),
+      -- Cuando se edito la nota, si se edito: la fila guarda el texto de
+      -- ahora y el seguimiento avisa que no es el original.
+      editado_en  TEXT
     );
     CREATE INDEX IF NOT EXISTS eventos_tramite ON tramite_eventos(tramite_id);
 
@@ -204,6 +207,8 @@ export function migrate() {
   // Cuando salio el ultimo mail de "este tramite sigue abierto". No es un
   // movimiento del tramite: no toca actualizado_en ni el seguimiento.
   if (!deTramites.has('recordado_en')) db.exec('ALTER TABLE tramites ADD COLUMN recordado_en TEXT')
+  // Que observo el Registro, cuando el estado es OBSERVADO.
+  if (!deTramites.has('observado_motivo')) db.exec("ALTER TABLE tramites ADD COLUMN observado_motivo TEXT NOT NULL DEFAULT ''")
   // Cuando salio el ultimo aviso de placas provisorias (reposicion de placas).
   if (!deTramites.has('placas_avisado_en')) db.exec('ALTER TABLE tramites ADD COLUMN placas_avisado_en TEXT')
   // Turno en el Registro: el dia y la hora a la que hay que estar. Vale para
@@ -212,6 +217,11 @@ export function migrate() {
   for (const col of ['turno_fecha', 'turno_hora', 'turno_avisado']) {
     if (!deTramites.has(col)) db.exec(`ALTER TABLE tramites ADD COLUMN ${col} TEXT NOT NULL DEFAULT ''`)
   }
+
+  // Las notas se pueden editar: la fila queda con el texto de ahora y
+  // editado_en dice que se toco.
+  const deEventos = new Set(db.prepare('PRAGMA table_info(tramite_eventos)').all().map((c) => c.name))
+  if (!deEventos.has('editado_en')) db.exec('ALTER TABLE tramite_eventos ADD COLUMN editado_en TEXT')
 
   // PDFs que la app baja por su cuenta (el Titulo Digital). En la base y no
   // en archivos sueltos: asi entran en el backup de la base.
