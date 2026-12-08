@@ -2,6 +2,7 @@ import nodemailer from 'nodemailer'
 import { db } from './db.js'
 import { ESTADOS, tipoDe } from './catalogo.js'
 import { armarMensaje, urlTramite } from './mail-plantilla.js'
+import { listaDeDestinatarios } from './destinatarios.js'
 
 // Dos avisos por mail:
 //
@@ -29,6 +30,19 @@ const DESDE_HORA = 8
 const HASTA_HORA = 20
 
 export const diasRecordatorio = (env = process.env) => Math.max(1, Number(env.RECORDATORIO_DIAS) || 7)
+
+// Avisos de placas: cuando se repone una placa, el Registro entrega placas
+// PROVISORIAS, que vencen. A los PLACAS_AVISO_DIAS de presentado el tramite
+// hay que ir a retirar las definitivas o renovar las provisorias, y para eso
+// hay que presentarse con la cedula de identificacion y las provisorias.
+//
+// Va a su propia lista (PLACAS_AVISO_PARA), que no es la de los otros
+// avisos: lo tiene que ver quien maneja la unidad, no solo quien gestiona.
+export const diasPlacas = (env = process.env) => Math.max(1, Number(env.PLACAS_AVISO_DIAS) || 60)
+export function destinatariosPlacas(env = process.env) {
+  const propios = listaDeDestinatarios(env.PLACAS_AVISO_PARA)
+  return propios.length ? propios.map((d) => d.mail) : configMail(env).para
+}
 
 // Argentina es UTC-3 todo el año: asi no depende de la zona del contenedor.
 export const horaArgentina = (d = new Date()) => (d.getUTCHours() + 21) % 24
@@ -67,6 +81,7 @@ export function estadoAvisos() {
     conUsuario: Boolean(c.usuario),
     minutosAntes: MINUTOS_ANTES,
     diasRecordatorio: diasRecordatorio(),
+    placas: { dias: diasPlacas(), para: destinatariosPlacas() },
   }
 }
 
@@ -100,6 +115,44 @@ export function recordatoriosPendientes(filas, ahora = new Date(), dias = diasRe
     // Un movimiento posterior al ultimo recordatorio reinicia la cuenta.
     if (recordado && recordado > movimiento && ahora - recordado < plazo) return false
     return true
+  })
+}
+
+/**
+ * Reposiciones de placas presentadas hace PLACAS_AVISO_DIAS o mas, a las que
+ * toca avisar: nunca se aviso, o se aviso hace otros tantos dias (las
+ * provisorias se renuevan cada tanto, asi que el aviso se repite mientras el
+ * tramite siga abierto).
+ */
+export function avisosDePlacas(filas, ahora = new Date(), dias = diasPlacas()) {
+  const plazo = dias * DIA_MS
+  return filas.filter((t) => {
+    if (t.tipo !== 'REPOSICION_PLACAS') return false
+    const presentado = fechaSqlite(t.presentado_en)
+    if (!presentado || ahora - presentado < plazo) return false
+    const avisado = fechaSqlite(t.placas_avisado_en)
+    return !avisado || ahora - avisado >= plazo
+  })
+}
+
+export function armarAvisoPlacas(t, ahora = new Date(), dias = diasPlacas()) {
+  const presentado = fechaSqlite(t.presentado_en)
+  const pasaron = Math.floor((ahora - presentado) / DIA_MS)
+  const unidad = [t.marca, t.modelo].filter(Boolean).join(' ')
+  return armarMensaje({
+    asunto: `Placas provisorias de ${t.dominio}: hay que renovarlas`,
+    titulo: `Placas provisorias de ${t.dominio}`,
+    aviso: true,
+    intro: `Hace ${pasaron} días que se presentó la reposición de placas de ${t.dominio}. Hay que retirar las placas definitivas o renovar las provisorias.`,
+    datos: [
+      ['Dominio', t.dominio],
+      ['Unidad', unidad],
+      ['Presentado', presentado.toISOString().slice(0, 10).split('-').reverse().join('/')],
+      ['Nº del Registro', t.nro_registro],
+      ['Lo gestiona', t.gestor],
+    ],
+    boton: { texto: `Abrir el trámite #${t.id}`, url: urlTramite(t.id) },
+    nota: `Hay que presentarse en el Registro con la cédula de identificación y las placas provisorias. Si no se resuelve, este aviso se repite cada ${dias} días.`,
   })
 }
 
@@ -224,10 +277,12 @@ const SELECT_PENDIENTES = `
   SELECT t.*,
          s.nombre AS solicitante_nombre, s.email AS solicitante_email,
          g.nombre AS gestor_nombre, g.email AS gestor_email,
-         (SELECT MAX(e.creado_en) FROM tramite_eventos e WHERE e.tramite_id = t.id) AS ultimo_movimiento
+         (SELECT MAX(e.creado_en) FROM tramite_eventos e WHERE e.tramite_id = t.id) AS ultimo_movimiento,
+         v.marca, v.modelo
     FROM tramites t
     LEFT JOIN usuarios s ON s.id = t.solicitante_id
     LEFT JOIN usuarios g ON g.id = t.gestor_id
+    LEFT JOIN vehiculos v ON v.dominio = t.dominio
    WHERE t.estado <> 'TERMINADO'
 `
 
@@ -246,6 +301,16 @@ async function revisarRecordatorios(c, ahora = new Date()) {
     solicitante: t.solicitante_nombre || t.solicitante_email || '',
     gestor: t.gestor_nombre || t.gestor_email || '',
   }))
+  for (const t of avisosDePlacas(filas, ahora)) {
+    try {
+      await enviarMail({ ...armarAvisoPlacas(t, ahora), para: destinatariosPlacas() }, c)
+      db.prepare("UPDATE tramites SET placas_avisado_en = datetime('now') WHERE id = ?").run(t.id)
+      console.log(`Aviso de placas provisorias enviado: trámite #${t.id} (${t.dominio})`)
+    } catch (e) {
+      console.warn(`No se pudo mandar el aviso de placas del trámite #${t.id}: ${e.message}`)
+    }
+  }
+
   for (const t of recordatoriosPendientes(filas, ahora)) {
     try {
       await enviarMail(armarRecordatorio(t, ahora), c)

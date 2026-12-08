@@ -204,6 +204,8 @@ export function migrate() {
   // Cuando salio el ultimo mail de "este tramite sigue abierto". No es un
   // movimiento del tramite: no toca actualizado_en ni el seguimiento.
   if (!deTramites.has('recordado_en')) db.exec('ALTER TABLE tramites ADD COLUMN recordado_en TEXT')
+  // Cuando salio el ultimo aviso de placas provisorias (reposicion de placas).
+  if (!deTramites.has('placas_avisado_en')) db.exec('ALTER TABLE tramites ADD COLUMN placas_avisado_en TEXT')
   // Turno en el Registro: el dia y la hora a la que hay que estar. Vale para
   // cualquier tramite, no solo transferencias, y es lo que dispara el aviso
   // por mail media hora antes. turno_avisado guarda que turno ya se aviso.

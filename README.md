@@ -217,6 +217,19 @@ movimiento real reinicia la cuenta. Sale entre las 8 y las 20 (hora de
 Argentina), al mismo destinatario que el aviso de transferencias.
 `RECORDATORIO_DIAS` cambia el plazo y `APP_URL` agrega el enlace a la app.
 
+### Avisos Placas
+
+En una **reposición de placas**, el Registro entrega placas **provisorias**,
+que vencen. A los **60 días de presentado** el trámite sale un mail para ir a
+retirar las definitivas o renovar las provisorias, recordando que hay que
+presentarse en el Registro **con la cédula de identificación y las placas
+provisorias**. Si no se resuelve, se repite cada 60 días mientras el trámite
+siga abierto; cuando pasa a Terminado, deja de salir.
+
+Se configura aparte de los otros avisos: `PLACAS_AVISO_DIAS` (60) y
+`PLACAS_AVISO_PARA`, que es su propia lista de destinatarios (si queda vacía,
+va a los mismos que `AVISO_TRANSFERENCIA_PARA`).
+
 ## Transferencia Digital del DNRPA (bot)
 
 En una transferencia, después de cargar **vendedor** y **comprador** (a mano o
@@ -424,6 +437,7 @@ Todas en el `.env` al lado del compose. Ver `.env.example`.
 | `AVISO_TRANSFERENCIA_PARA` | no | A quién va el aviso (por defecto jreale@rivara.com.ar) |
 | `VENTA_AVISO_PARA`, `VENTA_AVISO_CC` | no | A quiénes les puede mandar mail la app (el aviso de venta y la documentación de un trámite), en formato `Nombre <mail>` separados por coma. Es la única lista a la que se puede mandar |
 | `RECORDATORIO_DIAS` | no | Días sin movimiento antes de recordar un trámite abierto, y entre un recordatorio y el siguiente (7) |
+| `PLACAS_AVISO_DIAS`, `PLACAS_AVISO_PARA` | no | Avisos Placas: días desde que se presentó la reposición antes de avisar que hay que renovar las provisorias (60), y a quiénes (vacío: los de `AVISO_TRANSFERENCIA_PARA`) |
 | `APP_URL` | no | Dirección de la app, para el enlace de los mails |
 | `CHROMIUM_PATH` | no | Chromium para bajar el título digital (la imagen ya lo trae en `/usr/bin/chromium`) |
 | `NORMATIVA_FEED_URL`, `NORMATIVA_MINUTOS` | no | Feed RSS de la sección Normativa (por defecto el de APROA en rss.app) y cada cuántos minutos se relee (30) |
