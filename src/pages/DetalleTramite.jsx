@@ -11,8 +11,10 @@ import AvisoVenta, { VENTA_VACIA, destinatariosIniciales, mandarAvisoVenta } fro
 import SiNo, { VOLUNTAD_DE_PAGO } from '../componentes/SiNo.jsx'
 import { resumenVehiculo } from '../componentes/DominioInput.jsx'
 import Modal from '../componentes/Modal.jsx'
+import Bloque from '../componentes/Bloque.jsx'
 import Selector from '../componentes/Selector.jsx'
 import { fecha, fechaHora, haceCuanto } from '../formato.js'
+import { useRecordado } from '../filtros.js'
 import { Icono } from '../iconos.jsx'
 
 // "SAN MARTIN 100 piso 2 dto B · ALBERTI, ALBERTI, BUENOS AIRES (6634)"
@@ -37,6 +39,19 @@ const ACCIONES_EVENTO = {
   DOCUMENTACION: 'mandó la documentación',
 }
 
+// Que secciones arrancan abiertas. Abiertas van las que casi siempre se
+// miran o se usan; el resto se abre de a una, y como las deja cada uno se
+// recuerda en su navegador. El encabezado de una seccion cerrada igual dice
+// que hay adentro, y sus botones siguen a la vista.
+const BLOQUES = {
+  vehiculo: true, observaciones: true, vendedor: false, comprador: false,
+  anexo: false, venta: false, dnrpa: false, titulo: true, ddjj: true,
+  gestion: true, documentos: true, seguimiento: false,
+}
+
+// "PEREZ, Juan" o la razon social, para el encabezado plegado.
+const nombreParte = (p) => (!p ? '' : p.tipo === 'JURIDICA' ? p.razonSocial : [p.apellido, p.nombres].filter(Boolean).join(', '))
+
 export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorrado, onCerrar, onVehiculo, onDdjj, onAnexo08d }) {
   const [datos, setDatos] = useState(null)
   const [error, setError] = useState('')
@@ -51,6 +66,7 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
   const [editando, setEditando] = useState(false)
   const [edicion, setEdicion] = useState({})
   const [confirmarBorrar, setConfirmarBorrar] = useState(false)
+  const [bloques, setBloques] = useRecordado('automotor.detalle.bloques', BLOQUES)
   const [parte, setParte] = useState(null) // 'comprador' | 'vendedor'
   const [dnrpaAbierto, setDnrpaAbierto] = useState(false)
   // Aviso de venta: el formulario se abre a pedido (ya se mandó, o se carga
@@ -118,12 +134,18 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
     setPasarA(clave)
     setNotaEstado('')
     setNroRegistro(t.nroRegistro || '')
-    // Se puede abrir desde el chip de la cabecera: que el formulario quede a
-    // la vista y no parezca que no pasó nada.
+    // Se puede abrir desde el chip de la cabecera: hay que desplegar Gestión
+    // (si está cerrada no existe el formulario) y dejarlo a la vista, para
+    // que no parezca que no pasó nada.
+    setBloques((b) => ({ ...b, gestion: true }))
     setTimeout(() => document.getElementById('forma-estado')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0)
   }
 
   const observando = pasarA === 'OBSERVADO'
+  const plegable = (clave) => ({
+    abierto: bloques[clave] ?? BLOQUES[clave],
+    onAbrir: (si) => setBloques((b) => ({ ...b, [clave]: si })),
+  })
 
   const confirmarEstado = async (e) => {
     e.preventDefault()
@@ -203,8 +225,8 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
         )}
 
         {/* ---- Vehiculo ---- */}
-        <section className="detalle-bloque">
-          <h4 className="rv-eyebrow">Vehículo</h4>
+        <Bloque titulo="Vehículo" {...plegable('vehiculo')}
+                resumen={v ? resumenVehiculo(v) || v.dominio : 'No está en la flota'}>
           {v ? (
             <div className="vehiculo-resumen">
               <p>{resumenVehiculo(v) || 'Sin datos de planilla'}{v.anio ? ` · ${v.anio}` : ''}</p>
@@ -226,26 +248,23 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
               {usuario.esGestor ? 'Si hace falta, cargalo desde Flota o completando la DDJJ.' : 'Quien gestiona completa los datos.'}
             </p>
           )}
-        </section>
+        </Bloque>
 
         {t.observaciones && !editando && (
-          <section className="detalle-bloque">
-            <h4 className="rv-eyebrow">Observaciones</h4>
+          <Bloque titulo="Observaciones" {...plegable('observaciones')}>
             <p className="detalle-texto">{t.observaciones}</p>
-          </section>
+          </Bloque>
         )}
 
         {/* ---- Vendedor (transferencias) ---- */}
         {def?.vendedor && (
-          <section className="detalle-bloque">
-            <div className="fila-acciones">
-              <h4 className="rv-eyebrow">Vendedor</h4>
-              {puedeCargarComprador && (
-                <button type="button" className={`boton boton-chico ${t.vendedor ? 'boton-suave' : ''}`} onClick={() => setParte('vendedor')}>
-                  <Icono clave="perfil" tamano={16} /> {t.vendedor ? 'Editar' : 'Cargar'}
-                </button>
-              )}
-            </div>
+          <Bloque titulo="Vendedor" {...plegable('vendedor')}
+                  resumen={nombreParte(t.vendedor) || 'Sin cargar'}
+                  acciones={puedeCargarComprador && (
+                    <button type="button" className={`boton boton-chico ${t.vendedor ? 'boton-suave' : ''}`} onClick={() => setParte('vendedor')}>
+                      <Icono clave="perfil" tamano={16} /> {t.vendedor ? 'Editar' : 'Cargar'}
+                    </button>
+                  )}>
             {t.vendedor ? (
               <div className="comprador">
                 {t.vendedor.tipo === 'JURIDICA' ? (
@@ -272,20 +291,18 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
             ) : (
               <p className="apagado">Todavía no hay datos del vendedor{t.vehiculo?.titular ? ` (titular en la flota: ${t.vehiculo.titular})` : ''}.</p>
             )}
-          </section>
+          </Bloque>
         )}
 
         {/* ---- Comprador (transferencias y denuncias de venta) ---- */}
         {def?.comprador && (
-          <section className="detalle-bloque">
-            <div className="fila-acciones">
-              <h4 className="rv-eyebrow">Comprador</h4>
-              {puedeCargarComprador && (
-                <button type="button" className={`boton boton-chico ${t.comprador ? 'boton-suave' : ''}`} onClick={() => setParte('comprador')}>
-                  <Icono clave="perfil" tamano={16} /> {t.comprador ? 'Editar' : 'Cargar desde el DNI'}
-                </button>
-              )}
-            </div>
+          <Bloque titulo="Comprador" {...plegable('comprador')}
+                  resumen={nombreParte(t.comprador) || 'Sin cargar'}
+                  acciones={puedeCargarComprador && (
+                    <button type="button" className={`boton boton-chico ${t.comprador ? 'boton-suave' : ''}`} onClick={() => setParte('comprador')}>
+                      <Icono clave="perfil" tamano={16} /> {t.comprador ? 'Editar' : 'Cargar desde el DNI'}
+                    </button>
+                  )}>
             {t.comprador ? (
               <div className="comprador">
                 <p>
@@ -316,20 +333,18 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
             ) : (
               <p className="apagado">Todavía no hay datos del comprador. Se cargan sacándole una foto al DNI.</p>
             )}
-          </section>
+          </Bloque>
         )}
 
         {/* ---- Transferencia: voluntad de pago y Anexo 08 D ---- */}
         {def?.anexo08d && (
-          <section className="detalle-bloque">
-            <div className="fila-acciones">
-              <h4 className="rv-eyebrow">Anexo 08 D</h4>
-              {puedeCargarComprador && (
-                <button type="button" className="boton boton-chico" onClick={() => onAnexo08d(t)}>
-                  <Icono clave="impresora" tamano={16} /> {t.transferencia?.anexo ? 'Volver a imprimir el Anexo 08 D' : 'Imprimir el Anexo 08 D'}
-                </button>
-              )}
-            </div>
+          <Bloque titulo="Anexo 08 D" {...plegable('anexo')}
+                  resumen={t.transferencia?.anexo ? 'Impreso' : 'Sin imprimir'}
+                  acciones={puedeCargarComprador && (
+                    <button type="button" className="boton boton-chico" onClick={() => onAnexo08d(t)}>
+                      <Icono clave="impresora" tamano={16} /> {t.transferencia?.anexo ? 'Volver a imprimir el Anexo 08 D' : 'Imprimir el Anexo 08 D'}
+                    </button>
+                  )}>
             {t.transferencia?.fecha && (
               <p className="apagado">
                 Transferencia el <b>{fecha(t.transferencia.fecha + 'T12:00:00Z')}</b>
@@ -345,27 +360,30 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                       onCambio={(v) => hacer(() => api.editarTramite(t.id, { transferencia: { [k]: v } }))} />
               ))}
             </div>
-          </section>
+          </Bloque>
         )}
 
         {/* ---- Aviso de venta a administración ---- */}
         {def?.vendedor && puedeCargarComprador && (
-          <section className="detalle-bloque">
-            <div className="fila-acciones">
-              <h4 className="rv-eyebrow">Aviso de venta</h4>
-              <button type="button" className={`boton boton-chico ${t.transferencia?.venta?.avisadoEn ? 'boton-suave' : ''}`}
-                      onClick={() => {
-                        // Si ya se mandó, se arranca de lo último que salió.
-                        if (!ventaAbierta && t.transferencia?.venta) {
-                          const { avisadoEn, para, cc, ...datos } = t.transferencia.venta
-                          setVenta({ ...VENTA_VACIA, ...datos })
-                          if (para?.length) setElegidos({ para, cc: cc || [] })
-                        }
-                        setVentaAbierta((x) => !x)
-                      }}>
-                <Icono clave="enlace" tamano={16} /> {t.transferencia?.venta?.avisadoEn ? 'Volver a avisar' : 'Avisar la venta'}
-              </button>
-            </div>
+          <Bloque titulo="Aviso de venta" {...plegable('venta')}
+                  resumen={t.transferencia?.venta?.avisadoEn ? `Avisado el ${fecha(t.transferencia.venta.avisadoEn)}` : 'Sin avisar'}
+                  acciones={(
+                    <button type="button" className={`boton boton-chico ${t.transferencia?.venta?.avisadoEn ? 'boton-suave' : ''}`}
+                            onClick={() => {
+                              // Si ya se mandó, se arranca de lo último que salió.
+                              if (!ventaAbierta && t.transferencia?.venta) {
+                                const { avisadoEn, para, cc, ...datos } = t.transferencia.venta
+                                setVenta({ ...VENTA_VACIA, ...datos })
+                                if (para?.length) setElegidos({ para, cc: cc || [] })
+                              }
+                              // Abrir el formulario abre también la sección: si no,
+                              // se despliega adentro de algo cerrado y no se ve.
+                              if (!ventaAbierta) setBloques((b) => ({ ...b, venta: true }))
+                              setVentaAbierta((x) => !x)
+                            }}>
+                      <Icono clave="enlace" tamano={16} /> {t.transferencia?.venta?.avisadoEn ? 'Volver a avisar' : 'Avisar la venta'}
+                    </button>
+                  )}>
             {t.transferencia?.venta?.avisadoEn ? (
               <p className="apagado">
                 Avisado el {fechaHora(t.transferencia.venta.avisadoEn)} a {(t.transferencia.venta.para || []).length + (t.transferencia.venta.cc || []).length} personas
@@ -400,25 +418,24 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                 </div>
               </form>
             )}
-          </section>
+          </Bloque>
         )}
 
         {/* ---- Transferencia Digital del DNRPA (el bot) ---- */}
         {def?.vendedor && puedeCargarComprador && (
-          <section className="detalle-bloque">
-            <div className="fila-acciones">
-              <h4 className="rv-eyebrow">Transferencia Digital</h4>
-              <button type="button" className="boton boton-chico" onClick={() => setDnrpaAbierto(true)}>
-                <Icono clave="descarga" tamano={16} /> Cargar en el DNRPA
-              </button>
-            </div>
+          <Bloque titulo="Transferencia Digital" {...plegable('dnrpa')}
+                  acciones={(
+                    <button type="button" className="boton boton-chico" onClick={() => setDnrpaAbierto(true)}>
+                      <Icono clave="descarga" tamano={16} /> Cargar en el DNRPA
+                    </button>
+                  )}>
             <p className="apagado">Un bot completa los campos del sitio del DNRPA con el vendedor, el comprador y el vehículo. Los botones y el captcha, vos.</p>
-          </section>
+          </Bloque>
         )}
 
         {/* ---- Titulo digital: con la CAT, el servidor lo baja del DNRPA ---- */}
         {def?.cat && (
-          <TituloDigital tramite={t} puede={puedeCargarComprador}
+          <TituloDigital tramite={t} puede={puedeCargarComprador} {...plegable('titulo')}
                          onActualizado={(r) => {
                            setDatos((d) => ({ ...d, ...r }))
                            onCambio(r.tramite)
@@ -427,8 +444,8 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
 
         {/* ---- DDJJ ---- */}
         {def?.ddjj && (
-          <section className="detalle-bloque">
-            <h4 className="rv-eyebrow">DDJJ de extravío</h4>
+          <Bloque titulo="DDJJ de extravío" {...plegable('ddjj')}
+                  resumen={t.motivo !== 'EXTRAVIO' ? 'No corresponde' : t.ddjj ? 'Impresa' : 'Sin imprimir'}>
             {t.motivo === 'EXTRAVIO' ? (
               <div className="fila-acciones">
                 <button type="button" className="boton" onClick={() => onDdjj(t)}>
@@ -441,13 +458,13 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                 {t.motivo ? 'Este trámite no es por extravío, así que no lleva la DDJJ.' : 'Si es por extravío, marcalo en «Editar» y se habilita la DDJJ para imprimir.'}
               </p>
             )}
-          </section>
+          </Bloque>
         )}
 
         {/* ---- Gestion ---- */}
         {usuario.esGestor && (
-          <section className="detalle-bloque">
-            <h4 className="rv-eyebrow">Gestión</h4>
+          <Bloque titulo="Gestión" {...plegable('gestion')}
+                  resumen={t.gestor ? `Lo gestiona ${esMio ? 'vos' : t.gestor.nombre}` : 'Nadie lo tomó'}>
             <div className="fila-acciones">
               {!t.gestor && (
                 <button type="button" className="boton" disabled={ocupado} onClick={() => setTurnoAbierto('tomar')}>
@@ -517,7 +534,7 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                 </div>
               </form>
             )}
-          </section>
+          </Bloque>
         )}
 
         {/* ---- Edicion ---- */}
@@ -556,27 +573,24 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
 
         {/* ---- Documentos: los que guarda la app y los adjuntos (en cualquier
              estado, tambien terminado) ---- */}
-        <section className="detalle-bloque">
-          <div className="fila-acciones">
-            <h4 className="rv-eyebrow">Documentos y adjuntos</h4>
-            {/* Terminado el trámite, lo normal es mandarle la documentación
-                a quien la necesite. */}
-            {puedeCargarComprador && t.estado === 'TERMINADO' && (
-              <button type="button" className="boton boton-chico" onClick={() => setDocsAbierto(true)}>
-                <Icono clave="enlace" tamano={16} /> Mandar la documentación
-              </button>
-            )}
-          </div>
+        {/* Terminado el trámite, lo normal es mandarle la documentación a
+            quien la necesite: el botón va en el encabezado de la sección. */}
+        <Bloque titulo="Documentos y adjuntos" {...plegable('documentos')}
+                acciones={puedeCargarComprador && t.estado === 'TERMINADO' && (
+                  <button type="button" className="boton boton-chico" onClick={() => setDocsAbierto(true)}>
+                    <Icono clave="enlace" tamano={16} /> Mandar la documentación
+                  </button>
+                )}>
           {avisoDocs && <p className="nota ok" role="status">{avisoDocs}</p>}
           <Documentos key={`${t.id}-${eventos.length}`} cargar={() => api.documentosDeTramite(t.id)}
                       tramiteId={t.id} puedeAdjuntar={puedeCargarComprador}
                       onCambio={(r) => { setDatos(r); onCambio(r.tramite) }}
                       vacio="Todavía no hay documentos. Quedan acá los adjuntos, y el título, la CAT, las DDJJ y los Anexos 08 D que genere la app." />
-        </section>
+        </Bloque>
 
         {/* ---- Seguimiento ---- */}
-        <section className="detalle-bloque">
-          <h4 className="rv-eyebrow">Seguimiento</h4>
+        <Bloque titulo="Seguimiento" {...plegable('seguimiento')}
+                resumen={`${eventos.length} ${eventos.length === 1 ? 'movimiento' : 'movimientos'}`}>
           <ol className="linea-tiempo">
             {eventos.map((e) => (
               <li key={e.id} className={`evento evento--${e.tipo.toLowerCase()}`}>
@@ -628,7 +642,7 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
                       onChange={(e) => setNota(e.target.value)} aria-label="Nota nueva" />
             <button type="submit" className="boton boton-chico" disabled={ocupado || !nota.trim()}>Agregar nota</button>
           </form>
-        </section>
+        </Bloque>
 
         {parte && (
           <Persona tramite={t} rol={parte} catalogo={catalogo} onCerrar={() => setParte(null)}

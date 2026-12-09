@@ -2,13 +2,14 @@ import { useRef, useState } from 'react'
 import * as api from '../api.js'
 import { fecha, fechaHora } from '../formato.js'
 import { Icono } from '../iconos.jsx'
+import Bloque from '../componentes/Bloque.jsx'
 
 // Titulo Digital de una transferencia o un duplicado: se sube la CAT que
 // manda el Registro (o se escriben sus tres datos) y el servidor entra al
 // sitio del DNRPA sin ventana, carga Registro, Nº de tramite y Nº de control
 // web, y baja el PDF del titulo. Queda guardado en el tramite.
 
-export default function TituloDigital({ tramite, puede, onActualizado }) {
+export default function TituloDigital({ tramite, puede, onActualizado, abierto, onAbrir }) {
   const td = tramite.tituloDigital
   const [bajando, setBajando] = useState(false)
   const [error, setError] = useState(null) // { mensaje, captura }
@@ -34,18 +35,18 @@ export default function TituloDigital({ tramite, puede, onActualizado }) {
   const ultimoError = error?.mensaje || td?.error
 
   return (
-    <section className="detalle-bloque">
-      <div className="fila-acciones">
-        <h4 className="rv-eyebrow">Título digital</h4>
-        {puede && (
-          <button type="button" className={`boton boton-chico ${td?.documento ? 'boton-suave' : ''}`} disabled={bajando}
-                  onClick={() => entrada.current?.click()}>
-            <Icono clave="documento" tamano={16} /> {td?.documento ? 'Subir otra CAT' : 'Subir la CAT'}
-          </button>
-        )}
-        <input ref={entrada} type="file" hidden accept="application/pdf"
-               onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ''; if (a) bajar(a) }} />
-      </div>
+    <Bloque titulo="Título digital" abierto={abierto} onAbrir={onAbrir}
+            resumen={td?.documento ? `Bajado${td.nroTitulo ? ` · Nº ${td.nroTitulo}` : ''}` : 'Sin bajar'}
+            acciones={puede && (
+              <>
+                <button type="button" className={`boton boton-chico ${td?.documento ? 'boton-suave' : ''}`} disabled={bajando}
+                        onClick={() => { onAbrir(true); entrada.current?.click() }}>
+                  <Icono clave="documento" tamano={16} /> {td?.documento ? 'Subir otra CAT' : 'Subir la CAT'}
+                </button>
+                <input ref={entrada} type="file" hidden accept="application/pdf"
+                       onChange={(e) => { const a = e.target.files?.[0]; e.target.value = ''; if (a) bajar(a) }} />
+              </>
+            )}>
 
       {td?.documento ? (
         <div className="titulo-listo">
@@ -110,6 +111,6 @@ export default function TituloDigital({ tramite, puede, onActualizado }) {
           <button type="button" className="boton-texto" onClick={() => setAMano(true)}>No tengo el PDF: cargar los datos a mano</button>
         )
       )}
-    </section>
+    </Bloque>
   )
 }

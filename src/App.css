@@ -1215,3 +1215,38 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .gente li { grid-template-columns: 1fr auto; }
   .gente li input:first-child { grid-column: 1 / -1; }
 }
+
+/* ---- Secciones plegables de la ficha ---- */
+
+.bloque-cabeza { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.bloque-titulo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Pegado al título, como estaba la fila de acciones: si se estira, los
+     botones se van al borde derecho y parecen de otra cosa. */
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.bloque-titulo .rv-eyebrow { margin: 0; }
+.bloque-titulo small { font-size: 13px; font-weight: 600; min-width: 0; max-width: 34ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bloque-titulo:hover .rv-eyebrow { color: var(--rv-verde-osc); }
+/* La flecha: apunta a la derecha cerrada, abajo abierta. */
+.bloque-flecha {
+  width: 6px; height: 6px;
+  flex: none;
+  margin: 0 3px;
+  border-right: 1.8px solid var(--rv-texto-3);
+  border-bottom: 1.8px solid var(--rv-texto-3);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+.bloque--abierto .bloque-flecha { transform: translateY(-2px) rotate(45deg); }
+.bloque-cuerpo { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }

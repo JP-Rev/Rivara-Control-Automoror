@@ -16,7 +16,7 @@ un solo contenedor con el front, la API y SQLite.
 |---|---|
 | **Bandeja** | Todos los trámites, con su estado, quién lo pidió y quién lo gestiona. Búsqueda general y filtros desplegables por estado, trámite y «más filtros» (los que cargué yo, los tomados por mí). |
 | **Nuevo trámite** | Dominio (escrito o buscado por chofer, unidad o marca) y qué hay que hacer. Para reposición y duplicados, el motivo. |
-| **Detalle** | Datos del vehículo, cambio de estado, número de trámite del Registro, notas y todo el seguimiento. Desde acá se imprime la DDJJ de extravío. |
+| **Detalle** | Datos del vehículo, cambio de estado, número de trámite del Registro, notas y todo el seguimiento. Desde acá se imprime la DDJJ de extravío. Cada sección se pliega: el encabezado dice qué hay adentro y deja los botones a la vista, y cómo se dejan las secciones se recuerda en el navegador. |
 | **Flota** | Camiones, acoplados y camionetas, leídos de las planillas de la red. Acá se cargan chasis, motor y uso, que las planillas no tienen. |
 | **Usuarios** | (Administradores) quién gestiona trámites, quién está activo, contraseñas de respaldo, y **Avisos por mail**: a quiénes va cada aviso y cada cuánto. |
 
