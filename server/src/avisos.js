@@ -3,6 +3,7 @@ import { db } from './db.js'
 import { ESTADOS, tipoDe } from './catalogo.js'
 import { armarMensaje, urlTramite } from './mail-plantilla.js'
 import { listaDeDestinatarios } from './destinatarios.js'
+import { entorno } from './ajustes.js'
 
 // Dos avisos por mail:
 //
@@ -29,7 +30,7 @@ const DIA_MS = 24 * 60 * 60_000
 const DESDE_HORA = 8
 const HASTA_HORA = 20
 
-export const diasRecordatorio = (env = process.env) => Math.max(1, Number(env.RECORDATORIO_DIAS) || 7)
+export const diasRecordatorio = (env = entorno()) => Math.max(1, Number(env.RECORDATORIO_DIAS) || 7)
 
 // Avisos de placas: cuando se repone una placa, el Registro entrega placas
 // PROVISORIAS, que vencen. A los PLACAS_AVISO_DIAS de presentado el tramite
@@ -38,8 +39,9 @@ export const diasRecordatorio = (env = process.env) => Math.max(1, Number(env.RE
 //
 // Va a su propia lista (PLACAS_AVISO_PARA), que no es la de los otros
 // avisos: lo tiene que ver quien maneja la unidad, no solo quien gestiona.
-export const diasPlacas = (env = process.env) => Math.max(1, Number(env.PLACAS_AVISO_DIAS) || 60)
-export function destinatariosPlacas(env = process.env) {
+// Los dos se configuran en Usuarios → Avisos por mail (ajustes.js).
+export const diasPlacas = (env = entorno()) => Math.max(1, Number(env.PLACAS_AVISO_DIAS) || 60)
+export function destinatariosPlacas(env = entorno()) {
   const propios = listaDeDestinatarios(env.PLACAS_AVISO_PARA)
   return propios.length ? propios.map((d) => d.mail) : configMail(env).para
 }
@@ -55,7 +57,7 @@ export function fechaSqlite(v) {
   return Number.isNaN(d.getTime()) ? null : d
 }
 
-export function configMail(env = process.env) {
+export function configMail(env = entorno()) {
   return {
     habilitado: /^(1|true|si|sí|yes)$/i.test(env.SMTP_HABILITADO || ''),
     // El relay interno de la intranet, que es quien habla con Office 365.
@@ -64,7 +66,7 @@ export function configMail(env = process.env) {
     usuario: (env.SMTP_USER || '').trim(),
     clave: env.SMTP_PASS || '',
     desde: (env.SMTP_FROM || env.SMTP_USER || '').trim(),
-    para: (env.AVISO_TRANSFERENCIA_PARA || 'jreale@rivara.com.ar').split(',').map((x) => x.trim()).filter(Boolean),
+    para: listaDeDestinatarios(env.AVISO_TRANSFERENCIA_PARA || 'jreale@rivara.com.ar').map((d) => d.mail),
   }
 }
 

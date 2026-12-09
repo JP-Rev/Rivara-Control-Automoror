@@ -39,6 +39,9 @@ export const tomar = (id, turno) => pedir(`/tramites/${id}/tomar`, json('POST', 
 export const cambiarTurno = (id, turno) => pedir(`/tramites/${id}/turno`, json('POST', turno))
 export const soltar = (id) => pedir(`/tramites/${id}/soltar`, { method: 'POST' })
 export const cambiarEstado = (id, datos) => pedir(`/tramites/${id}/estado`, json('POST', datos))
+export const ajustes = () => pedir('/ajustes')
+export const guardarAjustes = (ajustes) => pedir('/ajustes', json('PUT', { ajustes }))
+
 export const agregarNota = (id, texto) => pedir(`/tramites/${id}/notas`, json('POST', { texto }))
 export const editarNota = (id, nota, texto) => pedir(`/tramites/${id}/notas/${nota}`, json('PATCH', { texto }))
 export const borrarNota = (id, nota) => pedir(`/tramites/${id}/notas/${nota}`, { method: 'DELETE' })

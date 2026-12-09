@@ -147,6 +147,15 @@ export function migrate() {
     );
     CREATE INDEX IF NOT EXISTS eventos_tramite ON tramite_eventos(tramite_id);
 
+    -- Lo que se configura desde la app (a quienes van los avisos, cada
+    -- cuanto). Lo que no esta aca cae en el .env. Ver ajustes.js.
+    CREATE TABLE IF NOT EXISTS ajustes (
+      clave          TEXT PRIMARY KEY,
+      valor          TEXT NOT NULL,
+      usuario_id     TEXT REFERENCES usuarios(id) ON DELETE SET NULL,
+      actualizado_en TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
     -- Normativa de APROA ya conocida: lo que no esta aca es nuevo y se avisa
     -- por mail una sola vez.
     CREATE TABLE IF NOT EXISTS normativa_vista (

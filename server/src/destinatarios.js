@@ -27,6 +27,9 @@ const CC_POR_DEFECTO = [
 
 const MAIL = /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/
 
+// Lo guardado desde la pantalla pisa al .env; ver ajustes.js.
+import { entorno } from './ajustes.js'
+
 /** "Nombre <mail>, otro@x.com" -> [{ nombre, mail }], sin repetidos. */
 export function listaDeDestinatarios(texto) {
   const vistos = new Set()
@@ -45,7 +48,7 @@ export function listaDeDestinatarios(texto) {
 const oPorDefecto = (valor, porDefecto) => (String(valor ?? '').trim() ? valor : porDefecto)
 
 /** A quienes propone la pantalla: los de siempre, ya tildados. */
-export function destinatariosSugeridos(env = process.env) {
+export function destinatariosSugeridos(env = entorno()) {
   return {
     para: listaDeDestinatarios(oPorDefecto(env.VENTA_AVISO_PARA, PARA_POR_DEFECTO)),
     cc: listaDeDestinatarios(oPorDefecto(env.VENTA_AVISO_CC, CC_POR_DEFECTO)),
@@ -54,7 +57,7 @@ export function destinatariosSugeridos(env = process.env) {
 
 // De las direcciones que llegan de la pantalla, solo se aceptan las que estan
 // en la lista configurada: la app no es para mandar mail a cualquier lado.
-export function filtrarPermitidos(mails, env = process.env) {
+export function filtrarPermitidos(mails, env = entorno()) {
   const { para, cc } = destinatariosSugeridos(env)
   const permitidos = new Map([...para, ...cc].map((d) => [d.mail.toLowerCase(), d]))
   const salida = []

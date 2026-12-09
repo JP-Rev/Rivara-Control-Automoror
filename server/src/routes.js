@@ -22,7 +22,8 @@ import { armarZip } from './zip.js'
 import { obtenerNormativa } from './normativa.js'
 import { armarMensaje } from './mail-plantilla.js'
 import { CAMPOS_VENTA, armarAvisoVenta } from './venta.js'
-import { destinatariosSugeridos, filtrarPermitidos } from './destinatarios.js'
+import { destinatariosSugeridos, filtrarPermitidos, listaDeDestinatarios } from './destinatarios.js'
+import { AJUSTES, ajusteDe, guardarAjustes, leerAjustes } from './ajustes.js'
 import { armarMailDocumentacion, revisarPeso } from './documentacion.js'
 import { nombrarAdjunto, revisarGuardado } from './nombre-archivo.js'
 import { CLASES } from './clasificar.js'
@@ -1417,6 +1418,44 @@ const usuarioAdmin = (u) => ({
 api.get('/usuarios', requireAdmin, (_req, res) => {
   const filas = db.prepare('SELECT * FROM usuarios ORDER BY activo DESC, nombre COLLATE NOCASE').all()
   res.json({ usuarios: filas.map(usuarioAdmin) })
+})
+
+// Los ajustes de los avisos: a quienes van y cada cuanto. Se editan en
+// Usuarios → Avisos por mail. Lo que no este guardado cae en el .env, y la
+// pantalla muestra el valor que esta rigiendo.
+api.get('/ajustes', requireAdmin, (_req, res) => {
+  res.json({ campos: AJUSTES, guardados: leerAjustes(), avisos: estadoAvisos(), venta: destinatariosSugeridos() })
+})
+
+api.put('/ajustes', requireAdmin, (req, res) => {
+  const cambios = {}
+  for (const [clave, crudo] of Object.entries(req.body?.ajustes || {})) {
+    const campo = ajusteDe(clave)
+    if (!campo) return res.status(400).json({ error: `No se puede configurar ${clave} desde acá` })
+    const valor = String(crudo ?? '').trim()
+    if (!valor) { cambios[clave] = ''; continue }
+
+    if (campo.tipo === 'numero') {
+      const n = Number(valor)
+      if (!Number.isInteger(n) || n < campo.min || n > campo.max) {
+        return res.status(400).json({ error: `${campo.nombre}: tiene que ser un número entero entre ${campo.min} y ${campo.max}` })
+      }
+      cambios[clave] = String(n)
+    } else {
+      // Se guarda normalizado ("Nombre <mail>, Otro <mail>"): lo que no sea
+      // una direccion valida no entra, asi no se descubre al mandar el mail.
+      const entradas = valor.split(',').map((x) => x.trim()).filter(Boolean)
+      const gente = listaDeDestinatarios(valor)
+      // Si alguna no es una direccion valida se avisa, en vez de guardarla a
+      // medias y que falle recien al mandar el mail. (Repetidas no cuentan.)
+      if (!gente.length || gente.length < new Set(entradas.map((x) => x.toLowerCase())).size) {
+        return res.status(400).json({ error: `${campo.nombre}: revisá las direcciones, hay alguna que no es un mail válido` })
+      }
+      cambios[clave] = gente.map((d) => (d.nombre === d.mail ? d.mail : `${d.nombre} <${d.mail}>`)).join(', ')
+    }
+  }
+  guardarAjustes(cambios, req.usuario.id)
+  res.json({ campos: AJUSTES, guardados: leerAjustes(), avisos: estadoAvisos(), venta: destinatariosSugeridos() })
 })
 
 // Alta de alguien que no tiene cuenta en el portal. Si despues entra por el

@@ -18,7 +18,7 @@ un solo contenedor con el front, la API y SQLite.
 | **Nuevo trámite** | Dominio (escrito o buscado por chofer, unidad o marca) y qué hay que hacer. Para reposición y duplicados, el motivo. |
 | **Detalle** | Datos del vehículo, cambio de estado, número de trámite del Registro, notas y todo el seguimiento. Desde acá se imprime la DDJJ de extravío. |
 | **Flota** | Camiones, acoplados y camionetas, leídos de las planillas de la red. Acá se cargan chasis, motor y uso, que las planillas no tienen. |
-| **Usuarios** | (Administradores) quién gestiona trámites, quién está activo, contraseñas de respaldo. |
+| **Usuarios** | (Administradores) quién gestiona trámites, quién está activo, contraseñas de respaldo, y **Avisos por mail**: a quiénes va cada aviso y cada cuánto. |
 
 ### Estados
 
@@ -242,9 +242,9 @@ presentarse en el Registro **con la cédula de identificación y las placas
 provisorias**. Si no se resuelve, se repite cada 60 días mientras el trámite
 siga abierto; cuando pasa a Terminado, deja de salir.
 
-Se configura aparte de los otros avisos: `PLACAS_AVISO_DIAS` (60) y
-`PLACAS_AVISO_PARA`, que es su propia lista de destinatarios (si queda vacía,
-va a los mismos que `AVISO_TRANSFERENCIA_PARA`).
+Se configura aparte de los otros avisos, en **Usuarios → «Avisos por mail»**:
+el plazo (60 días) y su propia lista de destinatarios, que si queda vacía va a
+los mismos de los avisos de trámites.
 
 ## Transferencia Digital del DNRPA (bot)
 
@@ -438,6 +438,11 @@ Igual que el resto de las apps de la intranet:
 
 Todas en el `.env` al lado del compose. Ver `.env.example`.
 
+Las cinco marcadas como **valor inicial** se configuran desde la app
+(Usuarios → «Avisos por mail») y lo guardado ahí le gana al `.env`: la
+variable solo vale la primera vez, o si el ajuste se deja vacío. Las del SMTP
+no: son del servidor y no se pueden leer ni cambiar desde ninguna pantalla.
+
 | Variable | Obligatoria | Para qué |
 |---|---|---|
 | `JWT_SECRET` | sí | El mismo valor que en el `.env` del portal |
@@ -450,10 +455,10 @@ Todas en el `.env` al lado del compose. Ver `.env.example`.
 | `DDJJ_LUGAR`, `DDJJ_SECCIONAL` | no | Lo que sale en la DDJJ (editable en cada una) |
 | `DNRPA_EMAIL`, `DNRPA_TELEFONO` | no | Contacto que el bot carga en la Transferencia Digital (por defecto jreale@rivara.com.ar · 2346472000) |
 | `SMTP_HABILITADO`, `SMTP_SERVER`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | no | Correo de los avisos. Por defecto el relay interno (`notificador:25`), sin usuario ni clave. Se prueba desde Usuarios → «Probar aviso por mail» |
-| `AVISO_TRANSFERENCIA_PARA` | no | A quién va el aviso (por defecto jreale@rivara.com.ar) |
-| `VENTA_AVISO_PARA`, `VENTA_AVISO_CC` | no | A quiénes les puede mandar mail la app (el aviso de venta y la documentación de un trámite), en formato `Nombre <mail>` separados por coma. Es la única lista a la que se puede mandar |
-| `RECORDATORIO_DIAS` | no | Días sin movimiento antes de recordar un trámite abierto, y entre un recordatorio y el siguiente (7) |
-| `PLACAS_AVISO_DIAS`, `PLACAS_AVISO_PARA` | no | Avisos Placas: días desde que se presentó la reposición antes de avisar que hay que renovar las provisorias (60), y a quiénes (vacío: los de `AVISO_TRANSFERENCIA_PARA`) |
+| `AVISO_TRANSFERENCIA_PARA` | no | **Valor inicial**: a quién va el aviso (por defecto jreale@rivara.com.ar) |
+| `VENTA_AVISO_PARA`, `VENTA_AVISO_CC` | no | **Valor inicial**: a quiénes les puede mandar mail la app (el aviso de venta y la documentación de un trámite), en formato `Nombre <mail>` separados por coma. Es la única lista a la que se puede mandar |
+| `RECORDATORIO_DIAS` | no | **Valor inicial**: días sin movimiento antes de recordar un trámite abierto, y entre un recordatorio y el siguiente (7) |
+| `PLACAS_AVISO_DIAS`, `PLACAS_AVISO_PARA` | no | **Valor inicial** de Avisos Placas: días desde que se presentó la reposición antes de avisar que hay que renovar las provisorias (60), y a quiénes (vacío: los de los avisos de trámites) |
 | `APP_URL` | no | Dirección de la app, para el enlace de los mails |
 | `CHROMIUM_PATH` | no | Chromium para bajar el título digital (la imagen ya lo trae en `/usr/bin/chromium`) |
 | `NORMATIVA_FEED_URL`, `NORMATIVA_MINUTOS` | no | Feed RSS de la sección Normativa (por defecto el de APROA en rss.app) y cada cuántos minutos se relee (30) |

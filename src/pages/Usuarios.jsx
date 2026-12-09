@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import * as api from '../api.js'
 import { Buscador, FiltroMarcas, Resumen } from '../componentes/Filtros.jsx'
 import Modal from '../componentes/Modal.jsx'
+import AjustesAvisos from '../componentes/AjustesAvisos.jsx'
 import { haceCuanto } from '../formato.js'
 import { useFiltrado, useRecordado } from '../filtros.js'
 import { Icono } from '../iconos.jsx'
@@ -17,6 +18,7 @@ export default function Usuarios({ usuario }) {
   const [usuarios, setUsuarios] = useState(null)
   const [error, setError] = useState('')
   const [alta, setAlta] = useState(false)
+  const [avisos, setAvisos] = useState(false)
   const [clave, setClave] = useState(null)
   const [filtro, setFiltro] = useRecordado('automotor.usuarios', INICIAL)
 
@@ -76,6 +78,10 @@ export default function Usuarios({ usuario }) {
                   title="Manda un mail de prueba con la configuración de los avisos (turno de transferencia y trámites que no se mueven)">
             {probando ? 'Mandando…' : 'Probar aviso por mail'}
           </button>
+          <button type="button" className="boton boton-suave boton-chico" onClick={() => setAvisos(true)}
+                  title="A quiénes van los avisos por mail y cada cuánto">
+            Avisos por mail
+          </button>
           <button type="button" className="boton boton-chico" onClick={() => setAlta(true)}>
             <Icono clave="mas" tamano={16} /> Agregar usuario
           </button>
@@ -126,6 +132,7 @@ export default function Usuarios({ usuario }) {
         ))}
       </ul>
 
+      {avisos && <AjustesAvisos onCerrar={() => setAvisos(false)} />}
       {alta && <AltaUsuario onCerrar={() => setAlta(false)} onCreado={(u) => { setUsuarios((l) => [...l, u]); setAlta(false) }} />}
       {clave && (
         <ClaveUsuario u={clave} onCerrar={() => setClave(null)}
