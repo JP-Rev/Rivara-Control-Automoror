@@ -396,6 +396,8 @@ const SELECT_TRAMITE = `
          g.nombre AS gestor_nombre, g.email AS gestor_email,
          v.id AS v_id,
          (SELECT COUNT(*) FROM tramite_eventos e WHERE e.tramite_id = t.id AND e.tipo = 'NOTA') AS notas,
+         -- Para el encabezado de la seccion Documentos, que se ve plegada.
+         (SELECT COUNT(*) FROM documentos d WHERE d.tramite_id = t.id) AS documentos,
          (SELECT MAX(e.creado_en) FROM tramite_eventos e WHERE e.tramite_id = t.id) AS ultimo_movimiento
     FROM tramites t
     LEFT JOIN usuarios s ON s.id = t.solicitante_id
@@ -435,6 +437,7 @@ function tramitePublico(t, vehiculos) {
     ultimoMovimiento: t.ultimo_movimiento || t.creado_en,
     turno: t.turno_fecha ? { fecha: t.turno_fecha, hora: t.turno_hora, avisado: t.turno_avisado === `${t.turno_fecha} ${t.turno_hora}` } : null,
     notas: t.notas,
+    documentos: t.documentos,
     ddjj: t.ddjj ? JSON.parse(t.ddjj) : null,
     comprador: t.comprador ? conDomicilioPartido(JSON.parse(t.comprador)) : null,
     vendedor: t.vendedor ? JSON.parse(t.vendedor) : null,

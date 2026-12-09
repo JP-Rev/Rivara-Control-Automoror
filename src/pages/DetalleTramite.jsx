@@ -39,14 +39,14 @@ const ACCIONES_EVENTO = {
   DOCUMENTACION: 'mandó la documentación',
 }
 
-// Que secciones arrancan abiertas. Abiertas van las que casi siempre se
-// miran o se usan; el resto se abre de a una, y como las deja cada uno se
-// recuerda en su navegador. El encabezado de una seccion cerrada igual dice
-// que hay adentro, y sus botones siguen a la vista.
+// La ficha abre con todo plegado: de un vistazo se ve que tiene el tramite
+// (el encabezado de cada seccion dice que hay adentro y deja sus botones a
+// la vista) y se abre solo lo que se va a usar. Como las deja cada uno se
+// recuerda en su navegador.
 const BLOQUES = {
-  vehiculo: true, observaciones: true, vendedor: false, comprador: false,
-  anexo: false, venta: false, dnrpa: false, titulo: true, ddjj: true,
-  gestion: true, documentos: true, seguimiento: false,
+  vehiculo: false, observaciones: false, vendedor: false, comprador: false,
+  anexo: false, venta: false, dnrpa: false, titulo: false, ddjj: false,
+  gestion: false, documentos: false, seguimiento: false,
 }
 
 // "PEREZ, Juan" o la razon social, para el encabezado plegado.
@@ -66,7 +66,7 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
   const [editando, setEditando] = useState(false)
   const [edicion, setEdicion] = useState({})
   const [confirmarBorrar, setConfirmarBorrar] = useState(false)
-  const [bloques, setBloques] = useRecordado('automotor.detalle.bloques', BLOQUES)
+  const [bloques, setBloques] = useRecordado('automotor.detalle.secciones', BLOQUES)
   const [parte, setParte] = useState(null) // 'comprador' | 'vendedor'
   const [dnrpaAbierto, setDnrpaAbierto] = useState(false)
   // Aviso de venta: el formulario se abre a pedido (ya se mandó, o se carga
@@ -251,7 +251,7 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
         </Bloque>
 
         {t.observaciones && !editando && (
-          <Bloque titulo="Observaciones" {...plegable('observaciones')}>
+          <Bloque titulo="Observaciones" {...plegable('observaciones')} resumen={t.observaciones}>
             <p className="detalle-texto">{t.observaciones}</p>
           </Bloque>
         )}
@@ -445,14 +445,14 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
         {/* ---- DDJJ ---- */}
         {def?.ddjj && (
           <Bloque titulo="DDJJ de extravío" {...plegable('ddjj')}
-                  resumen={t.motivo !== 'EXTRAVIO' ? 'No corresponde' : t.ddjj ? 'Impresa' : 'Sin imprimir'}>
+                  resumen={t.motivo !== 'EXTRAVIO' ? 'No corresponde' : t.ddjj ? 'Impresa' : 'Sin imprimir'}
+                  acciones={t.motivo === 'EXTRAVIO' && (
+                    <button type="button" className={`boton boton-chico ${t.ddjj ? 'boton-suave' : ''}`} onClick={() => onDdjj(t)}>
+                      <Icono clave="impresora" tamano={16} /> {t.ddjj ? 'Volver a imprimir la DDJJ' : 'Imprimir la DDJJ'}
+                    </button>
+                  )}>
             {t.motivo === 'EXTRAVIO' ? (
-              <div className="fila-acciones">
-                <button type="button" className="boton" onClick={() => onDdjj(t)}>
-                  <Icono clave="impresora" tamano={18} /> {t.ddjj ? 'Volver a imprimir la DDJJ' : 'Imprimir la DDJJ'}
-                </button>
-                <span className="apagado">Se completa con los datos del vehículo; lo que falte te lo pide.</span>
-              </div>
+              <p className="apagado">Se completa con los datos del vehículo; lo que falte te lo pide.</p>
             ) : (
               <p className="apagado">
                 {t.motivo ? 'Este trámite no es por extravío, así que no lleva la DDJJ.' : 'Si es por extravío, marcalo en «Editar» y se habilita la DDJJ para imprimir.'}
@@ -576,6 +576,7 @@ export default function DetalleTramite({ id, catalogo, usuario, onCambio, onBorr
         {/* Terminado el trámite, lo normal es mandarle la documentación a
             quien la necesite: el botón va en el encabezado de la sección. */}
         <Bloque titulo="Documentos y adjuntos" {...plegable('documentos')}
+                resumen={t.documentos ? `${t.documentos} ${t.documentos === 1 ? 'archivo' : 'archivos'}` : 'Sin documentos'}
                 acciones={puedeCargarComprador && t.estado === 'TERMINADO' && (
                   <button type="button" className="boton boton-chico" onClick={() => setDocsAbierto(true)}>
                     <Icono clave="enlace" tamano={16} /> Mandar la documentación
